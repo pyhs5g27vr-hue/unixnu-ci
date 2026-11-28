@@ -113,6 +113,31 @@ static void fuxi_hwdt_tick(timer_call_param_t p0, timer_call_param_t p1) {
   (void)timer_call_enter(&fuxi_hwdt_timer, deadline, TIMER_CALL_SYS_CRITICAL);
 }
 
+static uint64_t fuxi_hwdt_bite_ms;
+static void fuxi_hwdt_bark_waiter(void *arg, wait_result_t wr) {
+  (void)arg; (void)wr;
+  uint32_t rb = 0; uint64_t rtr = 0;
+  for (unsigned s = 1; s <= 30; ++s) {
+    delay_for_interval(1000, 1000 * 1000);
+    int rc = armcpu_spi_attach(32, 1, fuxi_hwdt_bark_irq, NULL, &rb, &rtr);
+    if (rc == 0) {
+      uint64_t ms = fuxi_hwdt_bite_ms, bark_ms = ms / 2;
+      (void)fuxi_gh_call(FuxiGhControl, FuxiGhDisable, 0);
+      int32_t r2 = fuxi_gh_call(FuxiGhSetTime, bark_ms, ms);
+      int32_t r3 = fuxi_gh_call(FuxiGhControl, FuxiGhEnable, 0);
+      (void)fuxi_gh_call(FuxiGhPing, 0, 0);
+      printf("fuxi hwdt: deferred bark attached at +%u s (bark %llu ms bite %llu ms, set=%d en=%d rb=%#x rtr=%#llx)\n",
+             s, (unsigned long long)bark_ms, (unsigned long long)ms, r2, r3, rb, (unsigned long long)rtr);
+      return;
+    }
+    if (rc != (int)0xe00002d8u) {
+      printf("fuxi hwdt: deferred bark attach failed rc %d at +%u s\n", rc, s);
+      return;
+    }
+  }
+  printf("fuxi hwdt: deferred bark attach timed out (GIC not ready after 30 s)\n");
+}
+
 static void fuxi_hwdt_start(void) {
   static int started;
   unsigned secs = 0;
@@ -164,9 +189,14 @@ static void fuxi_hwdt_start(void) {
   int32_t r1 = fuxi_gh_call(FuxiGhControl, FuxiGhDisable, 0);
   uint64_t bark_ms = ms;
   int bark_rc = -100;
+  fuxi_hwdt_bite_ms = ms;
   if (fuxi_hwdt_bark == 1 && secs >= 10 && armcpu_spi_attach) {
-    bark_rc = armcpu_spi_attach(32, 0, fuxi_hwdt_bark_irq, NULL, NULL, NULL);
+    bark_rc = armcpu_spi_attach(32, 1, fuxi_hwdt_bark_irq, NULL, NULL, NULL);
     if (bark_rc == 0) bark_ms = ms / 2;
+    else if (bark_rc == (int)0xe00002d8u) {
+      thread_t bt = NULL;
+      if (kernel_thread_start(fuxi_hwdt_bark_waiter, NULL, &bt) == KERN_SUCCESS) thread_deallocate(bt);
+    }
   }
   printf("fuxi hwdt: bark %llu ms bite %llu ms (attach rc %d)\n", (unsigned long long)bark_ms, (unsigned long long)ms, bark_rc);
   int32_t r2 = fuxi_gh_call(FuxiGhSetTime, bark_ms, ms);
