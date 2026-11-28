@@ -241,6 +241,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/sheng-cpu-idle.patch" UniXNU/patches/xnu-10063-arm64e/zzz-sheng-cpu-idle.patch
           # 2c) fuxi-oslog=<process>: Kerfand oslog mirror for any process (default bluetoothd), in-line edits only
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/oslog-any.py" UniXNU/patches/xnu-10063-arm64e/zz-btd-oslog-probe.patch
+          # Gemini 11-28 (bb17): fuxi-msg-from=<proc> (in-line edit on zz-msg-probe.patch, e.g. Preferences white-screen XPC target)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-msg-from.py" UniXNU/patches/xnu-10063-arm64e/zz-msg-probe.patch
           grep -c fuxi-oslog UniXNU/patches/xnu-10063-arm64e/zz-btd-oslog-probe.patch
 
           # 3) Init single-commit git repos for device and drivers so build scripts can call git rev-parse HEAD

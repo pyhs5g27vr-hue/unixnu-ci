@@ -14,6 +14,8 @@ import sys
 
 QMUX_OLD = '#define CBQ_MAX_CLIENTS 64u'
 QMUX_NEW = '#define CBQ_MAX_CLIENTS 128u  /* gemini bb12: 64 exhausted by CommCenter before WDA data-port client alloc */'
+PRIV_OLD = 'static inline int cbq_private_service(uint32_t service) { return service >= 0xe1u && service <= 0xeau; }'
+PRIV_NEW = 'static inline int cbq_private_service(uint32_t service) { return (service >= 0xe1u && service <= 0xeau) || service == 0x2cu; }  /* gemini bb17: Mav16-only svc 0x2c stops CommCenter std::out_of_range crash */'
 
 REG_OLD = '''        } else {
           printf("COACHZ register: answer message 0x%x: error %u, %u TLVs\\n", m, bb_reg.error, bb_reg.tlv_count);
@@ -62,13 +64,20 @@ for root in sys.argv[1:]:
     r = pathlib.Path(root)
     for p in sorted(r.rglob('coachz_bb_qmux.h')):
         s = p.read_text()
-        if 'CBQ_MAX_CLIENTS 128u' in s:
+        changed = False
+        if 'CBQ_MAX_CLIENTS 128u' not in s:
+            assert s.count(QMUX_OLD) == 1, f'{p}: QMUX_OLD count={s.count(QMUX_OLD)}'
+            s = s.replace(QMUX_OLD, QMUX_NEW, 1)
+            changed = True
+        if 'service == 0x2cu' not in s:
+            assert s.count(PRIV_OLD) == 1, f'{p}: PRIV_OLD count={s.count(PRIV_OLD)}'
+            s = s.replace(PRIV_OLD, PRIV_NEW, 1)
+            changed = True
+        if changed:
+            p.write_text(s)
+            print('bb-data-and-ind: qmux patched', p)
+        else:
             print('bb-data-and-ind: qmux already', p)
-            n_qmux += 1
-            continue
-        assert s.count(QMUX_OLD) == 1, f'{p}: QMUX_OLD count={s.count(QMUX_OLD)}'
-        p.write_text(s.replace(QMUX_OLD, QMUX_NEW, 1))
-        print('bb-data-and-ind: qmux patched', p)
         n_qmux += 1
 
     for p in sorted(r.rglob('coachz_baseband.cpp')):
