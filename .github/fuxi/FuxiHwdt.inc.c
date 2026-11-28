@@ -22,7 +22,10 @@ static unsigned fuxi_hwdt_test;
 static unsigned fuxi_hwdt_ticks;
 static timer_call_data_t fuxi_hwdt_timer;
 volatile uint32_t fuxi_hwdt_state[4];   // [0] stage/error, [1] pings, [2] SDAM before, [3] SDAM after
-static unsigned fuxi_hwdt_bark;
+static unsigned fuxi_hwdt_bark = 1;  // gemini bb15: default ON (ms/2); fuxi-hwdt-bark=0 disables
+static volatile uint32_t fuxi_hwdt_last_cpu = 0xffu;
+static volatile uint32_t *fuxi_hwdt_sdam_chn;
+extern volatile uint32_t fuxi_gpu_crumb[4] __attribute__((weak_import));
 extern int armcpu_spi_attach(uint32_t, _Bool, void (*)(void *), void *, uint32_t *, uint64_t *) __attribute__((weak_import));
 // Bark (claude + Gemini 11-27): XNU prints only the panic title here, so print the state first.
 extern volatile uint32_t armcpu_core_timer[8] __attribute__((weak_import));
@@ -39,8 +42,16 @@ static void fuxi_hwdt_bark_irq(void *arg) {
   proc_selfname(pname, sizeof(pname));
   int pid = proc_selfpid();
   uint64_t last_pc = 0;   // boot_progress_last_pc does not exist in this kernel (CI 45951203109 link error)
-  printf("\n!!! FUXI HWDT BARK cpu=%d mpidr=%#llx pid=%d(%s) pings=%u bp_pc=%#llx !!!\n",
-         cpu, (unsigned long long)mpidr, pid, pname, (unsigned)fuxi_hwdt_state[1], (unsigned long long)last_pc);
+  uint32_t g0 = 0, g1 = 0, g2 = 0, g3 = 0;
+  if (&fuxi_gpu_crumb) { g0 = fuxi_gpu_crumb[0]; g1 = fuxi_gpu_crumb[1]; g2 = fuxi_gpu_crumb[2]; g3 = fuxi_gpu_crumb[3]; }
+  if (fuxi_hwdt_sdam_chn) {
+    (void)br_write8(fuxi_hwdt_sdam_chn, 0, 0xb0, 0xb4);
+    (void)br_write8(fuxi_hwdt_sdam_chn, 0, 0xb1, (uint8_t)cpu);
+    (void)br_write8(fuxi_hwdt_sdam_chn, 0, 0xb2, (uint8_t)(g0 & 0xffu));
+    (void)br_write8(fuxi_hwdt_sdam_chn, 0, 0xb3, (uint8_t)(fuxi_hwdt_state[1] & 0xffu));
+  }
+  printf("\n!!! FUXI HWDT BARK cpu=%d last_ping_cpu=%u mpidr=%#llx pid=%d(%s) pings=%u gpu=%#x:%#x/%#x#%u !!!\n",
+         cpu, (unsigned)fuxi_hwdt_last_cpu, (unsigned long long)mpidr, pid, pname, (unsigned)fuxi_hwdt_state[1], g0, g1, g2, g3);
   if (&armcpu_core_timer && &armcpu_core_sgi) {
     printf("  timers: %u %u %u %u %u %u %u %u | sgi: %u %u %u %u %u %u %u %u\n",
            (unsigned)armcpu_core_timer[0], (unsigned)armcpu_core_timer[1],
@@ -93,6 +104,7 @@ static void fuxi_hwdt_tick(timer_call_param_t p0, timer_call_param_t p1) {
     fuxi_hwdt_state[0] = 0xdead;   // stop pinging: Gunyah bites after fuxi-hwdt seconds -> fastboot
     return;
   }
+  if (&cpu_number) fuxi_hwdt_last_cpu = (uint32_t)cpu_number();
   (void)fuxi_gh_call(FuxiGhPing, 0, 0);
   fuxi_hwdt_ticks++;
   fuxi_hwdt_state[1] = fuxi_hwdt_state[1] + 1;
@@ -133,6 +145,17 @@ static void fuxi_hwdt_start(void) {
   if (!obs_page || !chn) {fuxi_hwdt_state[0] = 0xe2; return;}
   uint8_t before = 0xff, after = 0xff;
   // Both pointers already select this APID (EE 0), so the APID argument is 0, as qcom_reset_request does it.
+  fuxi_hwdt_sdam_chn = chn;
+  {
+    volatile uint32_t *obs_p = (volatile uint32_t *)(obs_page + (off & 4095u));
+    uint8_t d0 = 0, d1 = 0, d2 = 0, d3 = 0;
+    (void)br_read8(obs_p, &a, 0, 0xb0, &d0);
+    (void)br_read8(obs_p, &a, 0, 0xb1, &d1);
+    (void)br_read8(obs_p, &a, 0, 0xb2, &d2);
+    (void)br_read8(obs_p, &a, 0, 0xb3, &d3);
+    printf("fuxi hwdt: prev SDAM[b0..b3] = %02x %02x %02x %02x\n", d0, d1, d2, d3);
+    if (d0 == 0xb4) (void)br_write8(chn, 0, 0xb0, 0x00);
+  }
   int rc = br_set_bootloader((volatile uint32_t *)(obs_page + (off & 4095u)), chn, &a, 0, &before, &after);
   fuxi_hwdt_state[2] = before; fuxi_hwdt_state[3] = after;
   printf("fuxi hwdt: SDAM reboot reason %02x -> %02x rc %d\n", before, after, rc);
@@ -143,7 +166,7 @@ static void fuxi_hwdt_start(void) {
   int bark_rc = -100;
   if (fuxi_hwdt_bark == 1 && secs >= 10 && armcpu_spi_attach) {
     bark_rc = armcpu_spi_attach(32, 0, fuxi_hwdt_bark_irq, NULL, NULL, NULL);
-    if (bark_rc == 0) bark_ms = ms - 5000;
+    if (bark_rc == 0) bark_ms = ms / 2;
   }
   printf("fuxi hwdt: bark %llu ms bite %llu ms (attach rc %d)\n", (unsigned long long)bark_ms, (unsigned long long)ms, bark_rc);
   int32_t r2 = fuxi_gh_call(FuxiGhSetTime, bark_ms, ms);
