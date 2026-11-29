@@ -95,6 +95,14 @@ jobs:
           git -C UniXNU log --oneline -5
           git -C UniXNU/drivers/Adreno740 log --oneline -3
           git -C UniXNU/drivers/AdrenoMetal log --oneline -3
+          # deepseek bb46: GopFramebuffer 19ef3a75 -> upstream 96c18349 (PR #13). The 10 fuxi patches
+          # all fail on it, but upstream already contains what they added: startDirect/directOn,
+          # NativeSnapshotPin + gSnapshotLock, NativeScanReturn, and its own boot args
+          # (dpu-scanout, gop-direct-pipeline, gop-fence-irq, gop-timed-present, gop-vsync-pll).
+          # So this build pins upstream WITHOUT any fuxi patch - a one-variable test.
+          git -C UniXNU/drivers/GopFramebuffer fetch -q origin 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb46: GopFramebuffer fetch failed"
+          git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb46: GopFramebuffer checkout failed"
+          echo "bb46: GopFramebuffer pinned to 96c18349 upstream"
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
           git -C UniXNU/drivers/ArmCpu log --oneline -2
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
