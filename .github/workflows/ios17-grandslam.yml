@@ -569,7 +569,7 @@ jobs:
           # deepseek bb44: relax fileset_layout.py's native-segment overlap check (Adreno740 18384cb4
           # __DATA grew ~1.5 MB and lands on an earlier native segment because hole() only consults
           # retained kext segments, never the native segments already placed).
-          LAYOUT_PY="$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/fileset_layout.py"
+          LAYOUT_PY="$GITHUB_WORKSPACE/UniXNU/kits/XnuPrelink/fileset_layout.py"
           if [ -f "$LAYOUT_PY" ]; then
             python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/patch-bb44.py" "$LAYOUT_PY" || true
           fi
