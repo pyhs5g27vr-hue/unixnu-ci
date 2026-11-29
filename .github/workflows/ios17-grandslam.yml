@@ -454,6 +454,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/wifi-fastjoin.py" "$GITHUB_WORKSPACE"
+          # deepseek bb22: the scan that really runs is do_scan() in nw_sta.c; fastjoin only touched the netlink path
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/wifi-fastscan-nw.py" "$GITHUB_WORKSPACE"
 
       - name: uefi-fuxi (pinned fuxi.dtb)
         run: |
