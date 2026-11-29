@@ -73,7 +73,11 @@ static void bb_post_online_step(void)
       if (m) bb_queue_tx(CBQ_PORT_BASE + (uint32_t)bb_reg_slot, nas->node, nas->port, sel, m);
     }
     bb_reg_tries = 0;
-    bb_post_online_state = 3u;
+    // deepseek bb20: do NOT stop at state 3. CommCenter streams DMS Set Operating Mode mode=1 (low power)
+    // about every 2 s (279 times in a 8 min log, never once mode=0), which pins the radio offline.
+    // Re-arm the ONLINE request 10 s later, forever: ONLINE -> 3 s readback -> 10 s -> ONLINE ...
+    bb_post_online_state = 1u;
+    bb_post_online_at = bb_now_ms() + 10000u;
   }
   bb_queue_tx(CBQ_PORT_BASE + (uint32_t)bb_dms_slot, server->node, server->port, sdu, n);
 }
