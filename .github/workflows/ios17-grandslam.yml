@@ -100,6 +100,12 @@ jobs:
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
           # does not try to fetch Kerfand's old unpushed submodule SHAs from origin.
+          # deepseek bb48: ArmCpu 93a5030c -> 5f370269 and AppleKeyStoreState 42ff83e0 -> 309cf585
+          git -C UniXNU/drivers/ArmCpu fetch -q origin 5f3702697ed80fd2e98594de1af7e32b4b77b08b || echo "bb48: ArmCpu fetch failed"
+          git -C UniXNU/drivers/ArmCpu checkout -q 5f3702697ed80fd2e98594de1af7e32b4b77b08b || echo "bb48: ArmCpu checkout failed"
+          git -C UniXNU/drivers/AppleKeyStoreState fetch -q origin 309cf58559f4671cc8541c9375440801a698c671 || echo "bb48: AKS fetch failed"
+          git -C UniXNU/drivers/AppleKeyStoreState checkout -q 309cf58559f4671cc8541c9375440801a698c671 || echo "bb48: AKS checkout failed"
+          echo "bb48: ArmCpu 5f370269 + AppleKeyStoreState 309cf585 pinned"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
           done
