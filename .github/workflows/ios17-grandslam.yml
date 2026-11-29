@@ -564,6 +564,15 @@ jobs:
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
+          # deepseek bb39: dump the actual archive list the linker gets, so bb34 (links) and bb35 (missing
+          # fuxi symbols) can be compared directly. CONFIG_XNU_EXTRA_LD_ARCHIVES in
+          # ios17/configs/fuxi_ios17_kernel_defconfig only names boot-log, qcom-usb-debug and ios17-stubs,
+          # so libFuxiTouch / libRamBlock / libIos17LegacyDisplay / libVerifiedRootProbe must arrive some
+          # other way -- this prints the truth.
+          echo "=== bb39: LD_KERNEL_ARCHIVES / XNU_EXTERNAL_KERNEL_ARCHIVES ==="
+          find out-ios17 -name '*.a' -newermt '-40 minutes' 2>/dev/null | head -40
+          echo "=== bb39: config values ==="
+          grep -rn 'EXTRA_LD_ARCHIVES' out-ios17/fuxi/tree/ios17/configs/*.config out-ios17/fuxi/config 2>/dev/null | head -10
           if ! ./unixnu build kernel -D ../device-ios17 -j 4; then
             test -d "$T/.cache/xnu-work"
             echo "=== RELEASE LTO reference"
