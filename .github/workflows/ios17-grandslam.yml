@@ -100,6 +100,16 @@ jobs:
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
           # does not try to fetch Kerfand's old unpushed submodule SHAs from origin.
+          # deepseek bb51: GopFramebuffer 96c18349 needs OriginalLegacyFramebufferABI.h which upstream
+          # never committed (fd3079e/2b9c953/96c18349 all include it). Other ports ship it - this one is
+          # from DinnerABC/UniXNU-cheeseburger (248 lines: pendingSwapRequest +5480, request->next +2960).
+          # queuedAfter() is NOT in it (introduced by 96c18349), so expect that to still fail - this run
+          # tells us whether the header resolves everything else.
+          cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/OriginalLegacyFramebufferABI.h" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/" || echo "bb51: header copy failed"
+          git -C UniXNU/drivers/GopFramebuffer fetch -q origin 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb51: fetch failed"
+          git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774eee71588570afb9b5e3 2>/dev/null || git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774ee71588570afb9b5e3
+          cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/OriginalLegacyFramebufferABI.h" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/" || true
+          echo "bb51: GopFramebuffer 96c18349 + borrowed ABI header"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
           done
