@@ -564,6 +564,30 @@ jobs:
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
+          # deepseek bb40: bb35 got all the way to prelink and died there, not in the archive link:
+          #   FileNotFoundError: build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf
+          # XnuPrelink/emit_prelink.py line 337 does args.fileset_reference.read_bytes() without checking
+          # existence, so a missing fileset reference aborts the whole kernel build. Make it tolerate the
+          # absence the same way it treats an unspecified reference (None).
+          PRELINK_PY="$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/emit_prelink.py"
+          if [ -f "$PRELINK_PY" ]; then
+            python3 - "$PRELINK_PY" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'reference_data = args.fileset_reference.read_bytes() if args.fileset_reference else None'
+new = ('reference_data = (args.fileset_reference.read_bytes()
+'
+       '                      if args.fileset_reference and args.fileset_reference.is_file() else None)')
+if old in s:
+    open(p, 'w').write(s.replace(old, new, 1))
+    print('bb40: emit_prelink reference tolerance applied')
+elif 'args.fileset_reference.is_file()' in s:
+    print('bb40: emit_prelink already tolerant')
+else:
+    print('bb40: emit_prelink anchor not found, leaving as-is')
+PY
+          fi
           if ! ./unixnu build kernel -D ../device-ios17 -j 4; then
             test -d "$T/.cache/xnu-work"
             echo "=== RELEASE LTO reference"
