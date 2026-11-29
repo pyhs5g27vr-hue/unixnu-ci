@@ -564,6 +564,12 @@ jobs:
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
+          # deepseek bb43: prelink tolerance (bb35 died at emit_prelink.py:337 read_bytes on a missing
+          # fileset reference, which then cascaded into the 10 missing fuxi symbols)
+          PRELINK_PY="$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/emit_prelink.py"
+          if [ -f "$PRELINK_PY" ]; then
+            sed -i "s/if args.fileset_reference else None/if args.fileset_reference and args.fileset_reference.is_file() else None/" "$PRELINK_PY"
+          fi
           if ! ./unixnu build kernel -D ../device-ios17 -j 4; then
             test -d "$T/.cache/xnu-work"
             echo "=== RELEASE LTO reference"
