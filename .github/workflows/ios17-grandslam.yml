@@ -614,8 +614,8 @@ jobs:
           for f in out-ios17/fuxi/logs/*.log; do
             n=$(grep -c ' error: \|error: undefined\|Undefined symbols\|ld: ' "$f" 2>/dev/null || true)
             [ "${n:-0}" -gt 0 ] || continue
-            echo "== $f ($n)"; grep -n ' error: \|error: undefined\|Undefined symbols\|ld: ' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -40
-            grep -A 60 'Undefined symbols' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300 | head -80 || true
+            echo "== $f ($n)"; grep -n ' error: \|error: undefined\|Undefined symbols\|ld: ' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -120
+            grep -A 200 'Undefined symbols' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300 | head -400 || true
           done
 
       - name: Prepare Mesa, translator and Mesa venv
