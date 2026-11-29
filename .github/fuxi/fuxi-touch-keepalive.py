@@ -8,7 +8,7 @@ import pathlib
 import sys
 
 INIT_ANCHOR = '        uint32_t leavesBefore = 0;\n'
-INIT_ADD = '''        unsigned keepaliveSec = 3;  // gemini bb17: 3 s idle keepalive (was 20 s; worst-case FTM5 recovery <=3 s)
+INIT_ADD = '''        unsigned keepaliveSec = 20;  // deepseek bb18: back to 20 s; 3 s rearmed FTM5 before the HID user device opened
         PE_parse_boot_argn("fuxi-touch-keepalive", &keepaliveSec, sizeof keepaliveSec);
         uint32_t lastEv = s->drained;
         uint64_t lastEvMs = nowMs();
