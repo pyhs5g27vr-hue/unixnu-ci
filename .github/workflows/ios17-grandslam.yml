@@ -224,6 +224,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-touch-keepalive.py" device device-ios17 UniXNU
           # deepseek bb31: CPU cap default 1600 MHz (minimal change on the daily kernel; no idle-time governor)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-cpufreq-cap-default.py" device device-ios17
+          # deepseek bb34: exempt coreduetd from the class-D rewrite (kernel_task 52% -> ~6%, Settings launches)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-cp-none-exempt.py" UniXNU
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-battery-10s.py" device device-ios17 UniXNU
           # claude 11-28: hardware watchdog armed before the modem probe (bbsel boot 1 hung there with no watchdog yet)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17 UniXNU
