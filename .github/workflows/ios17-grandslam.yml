@@ -570,9 +570,15 @@ jobs:
           # __DATA grew ~1.5 MB and lands on an earlier native segment because hole() only consults
           # retained kext segments, never the native segments already placed).
           LAYOUT_PY="$GITHUB_WORKSPACE/UniXNU/kits/XnuPrelink/fileset_layout.py"
-          if [ -f "$LAYOUT_PY" ]; then
-            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/patch-bb44.py" "$LAYOUT_PY" || true
-          fi
+          # bb50: the prelink step runs the tree copy (out-ios17/fuxi/tree/kits/XnuPrelink/),
+          # so patch BOTH that copy and the source under UniXNU/kits/XnuPrelink/.
+          for LAYOUT_PY in "$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/fileset_layout.py"                            "$GITHUB_WORKSPACE/UniXNU/kits/XnuPrelink/fileset_layout.py"; do
+            if [ -f "$LAYOUT_PY" ]; then
+              python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/patch-bb44.py" "$LAYOUT_PY" || true
+            else
+              echo "bb50: missing $LAYOUT_PY"
+            fi
+          done
           PRELINK_PY="$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/emit_prelink.py"
           if [ -f "$PRELINK_PY" ]; then
             sed -i "s/if args.fileset_reference else None/if args.fileset_reference and args.fileset_reference.is_file() else None/" "$PRELINK_PY"
