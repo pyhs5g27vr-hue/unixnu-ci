@@ -100,6 +100,11 @@ jobs:
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
           # does not try to fetch Kerfand's old unpushed submodule SHAs from origin.
+          # deepseek bb49: AdrenoMetal 51b7003f -> upstream a4f768f6 WITHOUT the fuxi patches
+          # (0001 applies, 0002 has 1 hunk, 0003 is an 82KB/42-file merge that cannot be ported)
+          git -C UniXNU/drivers/AdrenoMetal fetch -q origin a4f768f65f08cd7c1b1e33588a1d600774641049 || echo "bb49: fetch failed"
+          git -C UniXNU/drivers/AdrenoMetal checkout -q a4f768f65f08cd7c1b1e33588a1d600774641049 || echo "bb49: checkout failed"
+          echo "bb49: AdrenoMetal pinned to a4f768f6 (no fuxi patches)"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
           done
