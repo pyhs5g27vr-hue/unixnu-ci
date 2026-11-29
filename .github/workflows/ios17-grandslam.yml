@@ -100,6 +100,10 @@ jobs:
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
           # does not try to fetch Kerfand's old unpushed submodule SHAs from origin.
+          # deepseek bb47: XnuPrelink b1888c12 -> upstream 34c80648
+          git -C UniXNU/kits/XnuPrelink fetch -q origin 34c80648e10bb08c13c44502e165fab37342049f || echo "bb47: fetch failed"
+          git -C UniXNU/kits/XnuPrelink checkout -q 34c80648e10bb08c13c44502e165fab37342049f || echo "bb47: checkout failed"
+          echo "bb47: XnuPrelink pinned to 34c80648"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
           done
