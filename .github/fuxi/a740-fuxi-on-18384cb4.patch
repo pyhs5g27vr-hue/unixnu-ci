@@ -233,7 +233,7 @@ index 8023fcb..d1fd26c 100644
      /* Where the CP stopped, before the restart clears it. */
      native_adreno_stall_hang=0;
 diff --git a/NativeAdrenoUserClient.cpp b/NativeAdrenoUserClient.cpp
-index c45f250..b5cc0e3 100644
+index c45f250..7b76110 100644
 --- a/NativeAdrenoUserClient.cpp
 +++ b/NativeAdrenoUserClient.cpp
 @@ -5,6 +5,25 @@
@@ -324,6 +324,15 @@ index c45f250..b5cc0e3 100644
          row[4]=&native_adreno_now_us?uint32_t(native_adreno_now_us()/1000):0;row[5]=priority_told_;
          native_adreno_prio_count=n+1;
          if(priority_told_<0xffffffffu)++priority_told_;
+@@ -521,7 +553,7 @@ IOReturn NativeAdrenoUserClient::submitInner(const NativeAdrenoAbiSubmit *reques
+     submit_->nextOwner(proc_selfpid());
+     submit_->nextIsCompositor(stats_slot_==0);
+     submit_->nextPriority(submitPriority());
+-    submit_->nextRole(task_get_gpu_role(current_task()));
++    submit_->nextRole(nativeAdrenoTaskGpuRole(current_task()));   /* deepseek bb33: second submit path, task_get_gpu_role is not declared on this build */
+     const IOReturn status=submit_->submit(vm_,buffers,request->buffer_count,
+         queue_base_+request->queue,&fence,clock,manifest);
+     if(status)return nativeAdrenoSubmitRejected(status,NativeAdrenoSubmitBackend,
 diff --git a/NativeAdrenoVm.cpp b/NativeAdrenoVm.cpp
 index 8f0c9a5..60311e8 100644
 --- a/NativeAdrenoVm.cpp
