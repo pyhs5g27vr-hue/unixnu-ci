@@ -100,6 +100,16 @@ jobs:
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
           # does not try to fetch Kerfand's old unpushed submodule SHAs from origin.
+          # deepseek bb57: GopFramebuffer 96c18349 (and cf3b429) include OriginalLegacyFramebufferABI.h,
+          # which upstream never committed. Recipe: take cheeseburger's copy, turn its pure
+          # virtuals into empty bodies (otherwise new NativeLegacyDisplay is ill-formed) and add
+          # queuedAfter (96c18349 calls it, no header defines it).
+          cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/OriginalLegacyFramebufferABI.h" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/" || echo "bb57: header copy failed"
+          git -C UniXNU/drivers/GopFramebuffer fetch -q origin 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb57: fetch failed"
+          git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb57: checkout failed"
+          cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/OriginalLegacyFramebufferABI.h" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/" || true
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fix-legacy-abi.py" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/OriginalLegacyFramebufferABI.h" || echo "bb57: abi fix failed"
+          echo "bb57: GopFramebuffer 96c18349 + synthesized ABI header"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
           done
