@@ -89,17 +89,17 @@ jobs:
             cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/BASES.upstream.txt" kerfand/unixnu/commits/BASES.txt
             echo "bases_profile=upstream: BASES.txt swapped"
             cat kerfand/unixnu/commits/BASES.txt
-            # Step1C (bb67): reconstruct.sh `git am`s every patch in unixnu/commits/UniXNU,
-            # and 0001 dies there on the kits/XnuPrelink gitlink (BASES already pins that
-            # submodule). Move it aside so reconstruct.sh never sees it; we apply it below
-            # with git apply --exclude, which CAN skip the gitlink. `mv`, not `rm`: the file
-            # has to survive for our own apply step.
+            # Step1C (bb69): reconstruct.sh `git am`s every patch under unixnu/commits/ - 36
+            # files across eight component directories. On the upstream track they are all
+            # absorbed upstream or in direct conflict with the new BASES pins (bb68 proved
+            # drivers/Adreno740 conflicts right after UniXNU). Move the whole tree aside;
+            # the four patches we verified with git apply --check are applied below.
             mkdir -p /tmp/fuxi-stash
-            for p in kerfand/unixnu/commits/UniXNU/000[123]-*.patch; do
-              [ -e "$p" ] || continue
-              mv "$p" "/tmp/fuxi-stash/$(basename "$p")"
-              echo "bb68: stashed $(basename "$p") -> /tmp/fuxi-stash/$(basename "$p")"
-            done
+            n_stash=0
+            while IFS= read -r p; do
+              mv "$p" "/tmp/fuxi-stash/$(basename "$p")" && n_stash=$((n_stash+1))
+            done < <(find kerfand/unixnu/commits -name '*.patch' 2>/dev/null)
+            echo "bb69: stashed $n_stash patch files from unixnu/commits"
             # Step1B: 0004-0014 are single-driver *pin* patches. BASES.upstream.txt pins all
             # seven components already, so re-applying those eleven fights the new bases by
             # construction. Keep only the three that carry actual fuxi source changes.
@@ -123,31 +123,6 @@ jobs:
               commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
             echo "bb67: 0001 applied with --exclude"
           fi
-          # Step1B (bb66): upstream track. Every patch below was verified with
-          # `git apply --check` against the exact upstream commits. The baseline track
-          # is untouched: this block only runs for bases_profile=upstream.
-          if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
-            UF="$GITHUB_WORKSPACE/ci-self/.github/fuxi"
-            # 0001: fuxi arm64e kernel. Exclude the submodule gitlink (BASES already
-            # pins XnuPrelink) and .gitignore.
-            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' \
-              "$GITHUB_WORKSPACE/ci-self/.github/fuxi/0001-fuxi-arm64e-xnu-10063.patch"
-            git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
-              commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
-            # Adreno740 18384cb4: the fuxi port (task_get_gpu_role shim + WC zero-fill)
-            git -C UniXNU/drivers/Adreno740 apply --index "$UF/a740-fuxi-on-18384cb4.patch"
-            git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost \
-              commit -q -m "fuxi: Adreno740 port onto 18384cb4"
-            # AdrenoMetal a4f768f6: scanout scale + NGPComplete error bits
-            git -C UniXNU/drivers/AdrenoMetal apply --index "$UF/AdrenoMetal.patch"
-            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost \
-              commit -q -m "fuxi: AdrenoMetal scale kernel"
-            # GopFramebuffer 19ef3a75: 'b3a8' format + 1088 stride (plan A keeps the old ABI)
-            git -C UniXNU/drivers/GopFramebuffer apply --index "$UF/GopFramebuffer.patch"
-            git -C UniXNU/drivers/GopFramebuffer -c user.name=ci -c user.email=ci@localhost \
-              commit -q -m "fuxi: GopFramebuffer b3a8 + 1088 stride"
-            # 0002/0003/XnuPrelink.patch are already upstream; skip them.
-            echo "bb66: upstream patches applied"
             git -C UniXNU log --oneline -3
             git -C UniXNU/drivers/Adreno740 log --oneline -2
             git -C UniXNU/drivers/AdrenoMetal log --oneline -2
