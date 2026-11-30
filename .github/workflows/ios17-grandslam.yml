@@ -104,29 +104,60 @@ jobs:
             echo "bases_profile=baseline: keeping the pinned snapshot"
           fi
           bash kerfand/tools/reconstruct.sh "$GITHUB_WORKSPACE"
-          # metalup2: upgrade Adreno740 -> 2962e289 (+ fuxi port patch) and AdrenoMetal -> b25e48e5 (UniXNU b04f131 pins)
-          git -C UniXNU/drivers/Adreno740 fetch -q origin 2962e289c9690aeb668072c170679e6fb28bf8de
-          git -C UniXNU/drivers/Adreno740 checkout -q 2962e289c9690aeb668072c170679e6fb28bf8de
-          git -C UniXNU/drivers/Adreno740 apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/a740-fuxi-on-2962e289.patch"
-          git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: port 0001+0002 onto 2962e289"
-          git -C UniXNU/drivers/AdrenoMetal fetch -q origin b25e48e51dfdf4b3889ede6e701ab7dd59929a03
-          git -C UniXNU/drivers/AdrenoMetal checkout -q b25e48e51dfdf4b3889ede6e701ab7dd59929a03
-          # Kerfand 82e scanout_scale (GPU scaling of the logical 1179x2556 frame to the 1080x2400 panel); without it every GPU frame is refused
-          git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-82e-scanout-scale.diff"
-          # no FUXI_SCANOUT_AIR build step here: scale() takes scanout_scale from nmb_scanout_convert_air (the patched .ll) instead
-          sed -i '' 's|^extern "C" const void \*fuxi_scanout_scale_air(size_t \*length) __attribute__((weak_import));$|static const void *(*const fuxi_scanout_scale_air)(size_t *) = nullptr;|' UniXNU/drivers/AdrenoMetal/GpuScanoutPresenter.h
-          grep -n "fuxi_scanout_scale_air)(size_t" UniXNU/drivers/AdrenoMetal/GpuScanoutPresenter.h
-          git -C UniXNU/drivers/AdrenoMetal add GpuScanoutPresenter.h
-          git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: Kerfand 82e scanout_scale"
-          # upstream 6245fea pacing (WindowServer-like thread policy + setBytes batching), Gemini cut onto b25e48e (claude 11-27)
-          git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-pacing-6245fea.patch"
-          git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: upstream 6245fea pacing"
-          # upstream AdrenoMetal #74 85832c3a: IOSurface row alignment answers 16 (SF Symbol glyphs), Gemini cut onto b25e48e (claude 11-28)
-          git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-pr74-iosurface-align16.patch"
-          git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: upstream #74 iosurface align 16"
-          git -C UniXNU log --oneline -5
-          git -C UniXNU/drivers/Adreno740 log --oneline -3
-          git -C UniXNU/drivers/AdrenoMetal log --oneline -3
+          # Step1B (bb66): upstream track. Every patch below was verified with
+          # `git apply --check` against the exact upstream commits. The baseline track
+          # is untouched: this block only runs for bases_profile=upstream.
+          if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
+            UF="$GITHUB_WORKSPACE/ci-self/.github/fuxi"
+            # 0001: fuxi arm64e kernel. Exclude the submodule gitlink (BASES already
+            # pins XnuPrelink) and .gitignore.
+            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' \
+              "$GITHUB_WORKSPACE/ci-self/.github/fuxi/0001-fuxi-arm64e-xnu-10063.patch"
+            git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
+              commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
+            # Adreno740 18384cb4: the fuxi port (task_get_gpu_role shim + WC zero-fill)
+            git -C UniXNU/drivers/Adreno740 apply --index "$UF/a740-fuxi-on-18384cb4.patch"
+            git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost \
+              commit -q -m "fuxi: Adreno740 port onto 18384cb4"
+            # AdrenoMetal a4f768f6: scanout scale + NGPComplete error bits
+            git -C UniXNU/drivers/AdrenoMetal apply --index "$UF/AdrenoMetal.patch"
+            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost \
+              commit -q -m "fuxi: AdrenoMetal scale kernel"
+            # GopFramebuffer 19ef3a75: 'b3a8' format + 1088 stride (plan A keeps the old ABI)
+            git -C UniXNU/drivers/GopFramebuffer apply --index "$UF/GopFramebuffer.patch"
+            git -C UniXNU/drivers/GopFramebuffer -c user.name=ci -c user.email=ci@localhost \
+              commit -q -m "fuxi: GopFramebuffer b3a8 + 1088 stride"
+            # 0002/0003/XnuPrelink.patch are already upstream; skip them.
+            echo "bb66: upstream patches applied"
+            git -C UniXNU log --oneline -3
+            git -C UniXNU/drivers/Adreno740 log --oneline -2
+            git -C UniXNU/drivers/AdrenoMetal log --oneline -2
+            git -C UniXNU/drivers/GopFramebuffer log --oneline -2
+          else
+            # metalup2: upgrade Adreno740 -> 2962e289 (+ fuxi port patch) and AdrenoMetal -> b25e48e5 (UniXNU b04f131 pins)
+            git -C UniXNU/drivers/Adreno740 fetch -q origin 2962e289c9690aeb668072c170679e6fb28bf8de
+            git -C UniXNU/drivers/Adreno740 checkout -q 2962e289c9690aeb668072c170679e6fb28bf8de
+            git -C UniXNU/drivers/Adreno740 apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/a740-fuxi-on-2962e289.patch"
+            git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: port 0001+0002 onto 2962e289"
+            git -C UniXNU/drivers/AdrenoMetal fetch -q origin b25e48e51dfdf4b3889ede6e701ab7dd59929a03
+            git -C UniXNU/drivers/AdrenoMetal checkout -q b25e48e51dfdf4b3889ede6e701ab7dd59929a03
+            # Kerfand 82e scanout_scale (GPU scaling of the logical 1179x2556 frame to the 1080x2400 panel); without it every GPU frame is refused
+            git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-82e-scanout-scale.diff"
+            # no FUXI_SCANOUT_AIR build step here: scale() takes scanout_scale from nmb_scanout_convert_air (the patched .ll) instead
+            sed -i '' 's|^extern "C" const void \*fuxi_scanout_scale_air(size_t \*length) __attribute__((weak_import));$|static const void *(*const fuxi_scanout_scale_air)(size_t *) = nullptr;|' UniXNU/drivers/AdrenoMetal/GpuScanoutPresenter.h
+            grep -n "fuxi_scanout_scale_air)(size_t" UniXNU/drivers/AdrenoMetal/GpuScanoutPresenter.h
+            git -C UniXNU/drivers/AdrenoMetal add GpuScanoutPresenter.h
+            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: Kerfand 82e scanout_scale"
+            # upstream 6245fea pacing (WindowServer-like thread policy + setBytes batching), Gemini cut onto b25e48e (claude 11-27)
+            git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-pacing-6245fea.patch"
+            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: upstream 6245fea pacing"
+            # upstream AdrenoMetal #74 85832c3a: IOSurface row alignment answers 16 (SF Symbol glyphs), Gemini cut onto b25e48e (claude 11-28)
+            git -C UniXNU/drivers/AdrenoMetal apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/adrenometal-pr74-iosurface-align16.patch"
+            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: upstream #74 iosurface align 16"
+            git -C UniXNU log --oneline -5
+            git -C UniXNU/drivers/Adreno740 log --oneline -3
+            git -C UniXNU/drivers/AdrenoMetal log --oneline -3
+          fi
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
           git -C UniXNU/drivers/ArmCpu log --oneline -2
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
