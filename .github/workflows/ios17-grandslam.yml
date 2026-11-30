@@ -109,6 +109,13 @@ jobs:
           git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774ee71588570afb9b5e3 || echo "bb57: checkout failed"
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/OriginalLegacyFramebufferABI.h" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/" || true
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fix-legacy-abi.py" "$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/OriginalLegacyFramebufferABI.h" || echo "bb57: abi fix failed"
+          # bb59: the borrowed ABI header only DECLARES IOMobileFramebufferLegacy. Without a
+          # matching OSDefineMetaClass its OSMetaClass never exists, so NativeLegacyDisplay
+          # cannot convert to IOService* ("cannot initialize return object"). Patch the .cpp.
+          NLD="$GITHUB_WORKSPACE/UniXNU/drivers/GopFramebuffer/NativeLegacyDisplay.cpp"
+          if [ -f "$NLD" ]; then
+            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/add-legacy-metaclass.py" "$NLD" || true
+          fi
           echo "bb57: GopFramebuffer 96c18349 + synthesized ABI header"
           for sm in drivers/Adreno740 drivers/AdrenoMetal drivers/AppleKeyStoreState drivers/ArmCpu drivers/GopFramebuffer kits/XnuPrelink; do
             [ -d "UniXNU/$sm" ] && git -C UniXNU add "$sm"
