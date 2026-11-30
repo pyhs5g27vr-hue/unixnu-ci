@@ -95,10 +95,10 @@ jobs:
             # with git apply --exclude, which CAN skip the gitlink. `mv`, not `rm`: the file
             # has to survive for our own apply step.
             mkdir -p /tmp/fuxi-stash
-            for p in kerfand/unixnu/commits/UniXNU/0001-*.patch; do
+            for p in kerfand/unixnu/commits/UniXNU/000[123]-*.patch; do
               [ -e "$p" ] || continue
-              mv "$p" /tmp/fuxi-stash/0001-fuxi.patch
-              echo "bb67: stashed $(basename "$p") -> /tmp/fuxi-stash/0001-fuxi.patch"
+              mv "$p" "/tmp/fuxi-stash/$(basename "$p")"
+              echo "bb68: stashed $(basename "$p") -> /tmp/fuxi-stash/$(basename "$p")"
             done
             # Step1B: 0004-0014 are single-driver *pin* patches. BASES.upstream.txt pins all
             # seven components already, so re-applying those eleven fights the new bases by
@@ -115,10 +115,10 @@ jobs:
             echo "bases_profile=baseline: keeping the pinned snapshot"
           fi
           bash kerfand/tools/reconstruct.sh "$GITHUB_WORKSPACE"
-          if [ "${{ inputs.bases_profile }}" = "upstream" ] && [ -f /tmp/fuxi-stash/0001-fuxi.patch ]; then
+          if [ "${{ inputs.bases_profile }}" = "upstream" ] && [ -f /tmp/fuxi-stash/0001-*.patch ]; then
             # Step1C (bb67): apply the stashed 0001 with path exclusions. git am cannot
             # exclude paths, which is exactly why it failed inside reconstruct.sh.
-            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' /tmp/fuxi-stash/0001-fuxi.patch
+            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' /tmp/fuxi-stash/0001-*.patch
             git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
               commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
             echo "bb67: 0001 applied with --exclude"
