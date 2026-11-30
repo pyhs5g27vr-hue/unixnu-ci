@@ -98,7 +98,10 @@ jobs:
             n_stash=0
             while IFS= read -r p; do
               mv "$p" "/tmp/fuxi-stash/$(basename "$p")" && n_stash=$((n_stash+1))
-            done < <(find kerfand/unixnu/commits -name '*.patch' 2>/dev/null)
+            done < <( { find kerfand/unixnu/commits/UniXNU -name '*.patch' 2>/dev/null
+                        find kerfand/unixnu/commits/drivers_* -name '*.patch' 2>/dev/null; } )
+            # bb72: kits_XnuPrelink and device stay - their patches create the real 21H16
+            # fileset fixtures that step 6 extends (fileset-21H16-symbols.json).
             echo "bb69: stashed $n_stash patch files from unixnu/commits"
             # Step1C (bb70): reconstruct.sh applies unixnu/diffs/*.diff BEFORE it copies
             # unixnu/patches/ into the tree, so UniXNU.diff references
