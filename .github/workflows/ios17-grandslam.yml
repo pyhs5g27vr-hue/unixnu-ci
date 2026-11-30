@@ -89,6 +89,17 @@ jobs:
             cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/BASES.upstream.txt" kerfand/unixnu/commits/BASES.txt
             echo "bases_profile=upstream: BASES.txt swapped"
             cat kerfand/unixnu/commits/BASES.txt
+            # Step1B: 0004-0014 are single-driver *pin* patches. BASES.upstream.txt pins all
+            # seven components already, so re-applying those eleven fights the new bases by
+            # construction. Keep only the three that carry actual fuxi source changes.
+            for p in kerfand/unixnu/commits/UniXNU/*.patch; do
+              [ -e "$p" ] || continue
+              case "$(basename "$p")" in
+                0001-*|0002-*|0003-*) ;;
+                *) rm -f "$p"; echo "upstream: dropped $(basename "$p")" ;;
+              esac
+            done
+            ls kerfand/unixnu/commits/UniXNU/ || true
           else
             echo "bases_profile=baseline: keeping the pinned snapshot"
           fi
