@@ -535,6 +535,10 @@ jobs:
           UNIXNU_XNU_ARCH: arm64e
         run: |
           export UNIXNU_OUT="$PWD/out-ios17"
+          # bb61: 19ef3a75 only takes the direct scanout path when sheng-dpu-scanout >= 2.
+          # board.toml never set it, so every frame took the fallback copy path and
+          # copy wait sat at 13-21 ms. Enable it and drop five debug-only args.
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/enable-scanout.py" ../device/board.toml || echo "bb61: scanout patch failed"
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           ./unixnu tree -D ../device-ios17
           ls out-ios17/fuxi/tree/scripts | grep -E 'turnip|metal-plugin|statusbar|gpu-addon'
