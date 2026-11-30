@@ -571,7 +571,7 @@ jobs:
           # retained kext segments, never the native segments already placed).
           LAYOUT_PY="$GITHUB_WORKSPACE/UniXNU/kits/XnuPrelink/fileset_layout.py"
           if [ -f "$LAYOUT_PY" ]; then
-            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/patch-bb44.py" "$LAYOUT_PY" || true
+            cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/relax-overlap.py" /tmp/relax.py && python3 /tmp/relax.py "$LAYOUT_PY" || true
           fi
           PRELINK_PY="$GITHUB_WORKSPACE/UniXNU/out-ios17/fuxi/tree/kits/XnuPrelink/emit_prelink.py"
           if [ -f "$PRELINK_PY" ]; then
