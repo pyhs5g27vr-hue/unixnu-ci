@@ -100,6 +100,16 @@ jobs:
               mv "$p" "/tmp/fuxi-stash/$(basename "$p")" && n_stash=$((n_stash+1))
             done < <(find kerfand/unixnu/commits -name '*.patch' 2>/dev/null)
             echo "bb69: stashed $n_stash patch files from unixnu/commits"
+            # Step1C (bb70): reconstruct.sh applies unixnu/diffs/*.diff BEFORE it copies
+            # unixnu/patches/ into the tree, so UniXNU.diff references
+            # patches/xnu-10063-arm64e/* and fixtures/* that do not exist yet. On the
+            # upstream track those uncommitted diffs are old-base scratch changes the new
+            # tree already carries, so stash them too.
+            n_diff=0
+            while IFS= read -r f; do
+              mv "$f" "/tmp/fuxi-stash/$(basename "$f")" && n_diff=$((n_diff+1))
+            done < <(find kerfand/unixnu/diffs -name '*.diff' 2>/dev/null)
+            echo "bb70: stashed $n_diff uncommitted diff files from unixnu/diffs"
             # Step1B: 0004-0014 are single-driver *pin* patches. BASES.upstream.txt pins all
             # seven components already, so re-applying those eleven fights the new bases by
             # construction. Keep only the three that carry actual fuxi source changes.
