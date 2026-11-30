@@ -21,6 +21,10 @@ on:
         description: Build kernel.macho.gpuaddon (Turnip, Metal plugin, FuxiStatusBar-14p-120hz, trust)
         type: boolean
         default: true
+      compile_only:
+        description: Stop after the kernel and prelink (skip Mesa/Turnip/Metal/packaging)
+        type: boolean
+        default: false
       runner:
         description: macOS runner label
         required: true
@@ -535,6 +539,7 @@ jobs:
           UNIXNU_XNU_ARCH: arm64e
         run: |
           export UNIXNU_OUT="$PWD/out-ios17"
+          set -euo pipefail
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           ./unixnu tree -D ../device-ios17
           ls out-ios17/fuxi/tree/scripts | grep -E 'turnip|metal-plugin|statusbar|gpu-addon'
@@ -562,7 +567,7 @@ jobs:
             sed -i "s/if args.fileset_reference else None/if args.fileset_reference and args.fileset_reference.is_file() else None/" "$PRELINK_PY"
             grep -n "fileset_reference.is_file" "$PRELINK_PY" | head -2 || echo "bb41: sed did not match, continuing"
           fi
-          if ! ./unixnu build kernel -D ../device-ios17 -j 4; then
+          if ! ./unixnu build kernel -D ../device-ios17 -j 4 2>&1 | tee build.log; then
             test -d "$T/.cache/xnu-work"
             echo "=== RELEASE LTO reference"
             python3 - "$T/scripts/build-fileset-release-reference.py" <<'PY'
@@ -609,15 +614,41 @@ jobs:
         if: ${{ failure() && inputs.build_kernel }}
         working-directory: UniXNU
         run: |
-          for f in out-ios17/fuxi/logs/*.log; do
-            n=$(grep -c ' error: \|error: undefined\|Undefined symbols\|ld: ' "$f" 2>/dev/null || true)
-            [ "${n:-0}" -gt 0 ] || continue
-            echo "== $f ($n)"; grep -n ' error: \|error: undefined\|Undefined symbols\|ld: ' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -40
-            grep -A 60 'Undefined symbols' "$f" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300 | head -80 || true
-          done
+          set +e
+          OUT=build.log
+          {
+            echo '## kernel build failure'
+            echo ''
+            echo '### first 40 matching lines'
+            echo '```'
+            if [ -f "$OUT" ]; then
+              grep -nE 'error:|fatal error:|Undefined symbols|ld: |Traceback|AssertionError|FileNotFoundError|ValueError|RuntimeError' "$OUT" \
+                | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -40
+            fi
+            for f in out-ios17/fuxi/logs/*.log; do
+              [ -f "$f" ] || continue
+              grep -nE 'error:|fatal error:|Undefined symbols|ld: |Traceback|AssertionError|FileNotFoundError|ValueError|RuntimeError' "$f" \
+                | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -20
+            done
+            echo '```'
+            if [ -f "$OUT" ]; then
+              [ -f "" ] && echo '### last 60 lines of build.log'
+              echo '```'
+              tail -60 "$OUT" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400
+              echo '```'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: upload build.log (on failure)
+        if: ${{ failure() && inputs.build_kernel }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_id }}
+          path: UniXNU/build.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Prepare Mesa, translator and Mesa venv
-        if: ${{ success() && inputs.build_addon }}
+        if: ${{ success() && inputs.build_addon && !inputs.compile_only }}
         working-directory: UniXNU
         env:
           GH_TOKEN: ${{ github.token }}
@@ -657,14 +688,14 @@ jobs:
           PY
 
       - name: Build Turnip for ios17e
-        if: ${{ success() && inputs.build_addon }}
+        if: ${{ success() && inputs.build_addon && !inputs.compile_only }}
         working-directory: UniXNU
         run: |
           cd out-ios17/fuxi/tree
           python3 scripts/build-turnip-darwin.py --target ios17e
 
       - name: Build Metal plugin for ios17e
-        if: ${{ success() && inputs.build_addon }}
+        if: ${{ success() && inputs.build_addon && !inputs.compile_only }}
         working-directory: UniXNU
         run: |
           cd out-ios17/fuxi/tree
@@ -747,7 +778,7 @@ jobs:
           ls -la adreno-metal-plugin17e/ adreno-metal-plugin17e/NativeAdrenoMetal.bundle | head -20
 
       - name: Install FuxiStatusBar-14p-120hz and build GPU addon
-        if: ${{ success() && inputs.build_addon }}
+        if: ${{ success() && inputs.build_addon && !inputs.compile_only }}
         working-directory: UniXNU
         run: |
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/FuxiStatusBar-14p-120hz.c" "$GITHUB_WORKSPACE/device-ios17/statusbar/FuxiStatusBar.c"
