@@ -1,0 +1,8 @@
+UniXNU 47657585ad2b357de7d544e7bd94057d0cef6c13 https://github.com/UniXNU/UniXNU.git
+device 64873002158450f7780b7d036acfb9e23a90f072 https://github.com/SadNutWall/unixnu-fuxi.git
+drivers_Adreno740 18384cb4f5ed73538c05c16ee5e66b8015f39028 https://github.com/UniXNU/Adreno740.git
+drivers_AdrenoMetal a4f768f65f08cd7c1b1e33588a1d600774641049 https://github.com/UniXNU/AdrenoMetal.git
+drivers_AppleKeyStoreState 309cf58559f4671cc8541c9375440801a698c671 https://github.com/UniXNU/AppleKeyStoreState.git
+drivers_ArmCpu 5f3702697ed80fd2e98594de1af7e32b4b77b08b https://github.com/UniXNU/ArmCpu.git
+drivers_GopFramebuffer 96c183498769aadd9af774ee71588570afb9b5e3 https://github.com/UniXNU/GopFramebuffer.git
+kits_XnuPrelink 34c80648e10bb08c13c44502e165fab37342049f https://github.com/UniXNU/XnuPrelink.git
