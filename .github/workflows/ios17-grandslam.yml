@@ -132,7 +132,6 @@ jobs:
             git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
               commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
             echo "bb67: 0001 applied with --exclude"
-          fi
             git -C UniXNU log --oneline -3
             git -C UniXNU/drivers/Adreno740 log --oneline -2
             git -C UniXNU/drivers/AdrenoMetal log --oneline -2
