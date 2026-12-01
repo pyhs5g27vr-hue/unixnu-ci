@@ -287,7 +287,13 @@ jobs:
             python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/port-ceb-baseband.py"
           fi
           # Claude+Gemini 11-28: no IOMallocZero in the IPCC interrupt (gOwner lazy alloc -> zalloc panic without fuxi-modem)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-irqfix.py" device device-ios17 UniXNU
+          if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
+            # bb75: [phone-only] fuxi-modem-irqfix.py patches firmware-side baseband sources whose
+            # layout the upstream track replaced; skip it there and re-port later.
+            echo "bb75: upstream track skips fuxi-modem-irqfix.py"
+          else
+            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-irqfix.py" device device-ios17 UniXNU
+          fi
           # Gemini 11-28: ApplePPM CPMSSupported 0xffffffff -> 0x80 (bit 7 baseband only; stops audiomxd bit 8 crash)
           if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
             # bb74: [phone-only] fuxi-ppm-bb-only.py patches coachz_baseband.cpp, which the new
@@ -334,7 +340,13 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-cp-none-exempt.py" UniXNU
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-battery-10s.py" device device-ios17 UniXNU
           # claude 11-28: hardware watchdog armed before the modem probe (bbsel boot 1 hung there with no watchdog yet)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17 UniXNU
+          if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
+            # bb75: [phone-only] fuxi-hwdt-early.py patches firmware-side baseband sources whose
+            # layout the upstream track replaced; skip it there and re-port later.
+            echo "bb75: upstream track skips fuxi-hwdt-early.py"
+          else
+            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17 UniXNU
+          fi
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/k-ceb99ca/zz-btd-launch-constraint.patch" UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
           grep -c gVscFixed device/package/FuxiBluetooth.cpp
           grep -c fuxi-logdump UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
