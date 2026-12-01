@@ -643,6 +643,9 @@ jobs:
           export UNIXNU_OUT="$PWD/out-ios17"
           set -euo pipefail
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
+          # bb92: native __DATA is 32 KiB over the room before the first retained kext;
+          # reclaim 48-64 KiB from our own diagnostic buffers so later additions fit.
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-data-trim.py" . --apply || true
           ./unixnu tree -D ../device-ios17
           ls out-ios17/fuxi/tree/scripts | grep -E 'turnip|metal-plugin|statusbar|gpu-addon'
 
