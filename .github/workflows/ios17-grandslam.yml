@@ -851,19 +851,31 @@ jobs:
           # them (17 x E0599 for set_obs5_context / phase1_runtime_extras / snapshot). Apply the
           # recorded patches first: the script then finds the fully patched tree and adds nothing.
           if [ -d .cache/gpu-reference/metal2vulkan ] && [ -d drivers/AdrenoMetal/bridge/patches ]; then
-            ok=0; skip=0
+            M=.cache/gpu-reference/metal2vulkan
+            echo "bb98: HEAD $(git -C $M rev-parse HEAD 2>&1)"
+            echo "bb98: top  $(git -C $M rev-parse --show-toplevel 2>&1)"
+            echo "bb98: patches $(ls drivers/AdrenoMetal/bridge/patches/*.patch 2>/dev/null | wc -l)"
+            ok=0; skip=0; err=""
             for p in drivers/AdrenoMetal/bridge/patches/*.patch; do
-              if git -C .cache/gpu-reference/metal2vulkan apply --whitespace=nowarn "$p" 2>/dev/null; then
+              if out=$(git -C $M apply --whitespace=nowarn "$p" 2>&1); then
                 ok=$((ok+1))
               else
                 skip=$((skip+1))
+                if [ -z "$err" ]; then
+                  err="first failure on $(basename $p): $out"
+                  echo "bb98: $err"
+                  echo "bb98: target file head:"
+                  sed -n '1,3p' "$p"
+                  grep -n 'crates/metal2vulkan-runtime/src/counters.rs' "$p" | head -2
+                  sed -n '640,652p' $M/crates/metal2vulkan-runtime/src/counters.rs 2>&1 | head -6
+                fi
               fi
             done
-            echo "bb97: bridge patches applied=$ok already-present-or-failed=$skip"
-            git -C .cache/gpu-reference/metal2vulkan status --porcelain | wc -l
-            grep -c "set_obs5_context" .cache/gpu-reference/metal2vulkan/crates/metal2vulkan-runtime/src/*.rs 2>/dev/null || true
+            echo "bb98: bridge patches applied=$ok failed=$skip"
+            git -C $M status --porcelain | wc -l
+            grep -c "set_obs5_context" $M/crates/metal2vulkan-runtime/src/*.rs 2>/dev/null || true
           else
-            echo "bb97: no m2v checkout or no bridge/patches, leaving the build as it was"
+            echo "bb98: no m2v checkout or no bridge/patches, leaving the build as it was"
           fi
           # Minimal GpuScanoutPresenter.h optimization: kSources 4->6 (match kernel 6 mappings)
           python3 - <<'PGSP'
