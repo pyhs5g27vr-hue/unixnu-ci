@@ -747,6 +747,11 @@ jobs:
           NAT=$(find out-ios17 -name 'mach.development.bcm2837.unstripped.noctf' -not -path '*/.cache/*' | head -1)
           echo "native: ${NAT:-<none>}"
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/prelink-diag.py" "$T" "$C" "$NAT" || true
+          echo "== largest native symbols (size-sort) =="
+          if [ -n "$NAT" ]; then xcrun llvm-nm -S --size-sort "$NAT" 2>/dev/null | tail -25 || true; fi
+          echo "== __DATA-ish symbols =="
+          if [ -n "$NAT" ]; then xcrun llvm-nm -S --size-sort "$NAT" 2>/dev/null \
+            | grep -iE ' [bBdD] ' | tail -15 || true; fi
 
       - name: kernel build errors (on failure)
         if: ${{ failure() && inputs.build_kernel }}
