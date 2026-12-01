@@ -139,6 +139,31 @@ def patch_gop(path):
     return 1
 
 
+
+PRELINK_OLD = (
+    '        reference_data = args.fileset_reference.read_bytes() '
+    'if args.fileset_reference else None\n'
+)
+PRELINK_NEW = (
+    '        # bb87: this line reads the fileset reference without an exists() check, and on\n'
+    '        # the upstream track build/xnu/fileset-reference/... is never produced:\n'
+    '        #   FileNotFoundError: build/xnu/fileset-reference/mach.release.bcm2837.'
+    'unstripped.noctf\n'
+    '        reference_data = (args.fileset_reference.read_bytes()\n'
+    '                         if (args.fileset_reference and '
+    'args.fileset_reference.is_file()) else None)\n'
+)
+
+
+def patch_prelink(path):
+    text = path.read_text(encoding='utf-8')
+    if 'bb87' in text or PRELINK_OLD not in text:
+        return 0
+    path.write_text(text.replace(PRELINK_OLD, PRELINK_NEW, 1), encoding='utf-8')
+    print(f'bb87: guarded the fileset reference read in {path}')
+    return 1
+
+
 def main():
     if len(sys.argv) < 2:
         print('usage: fuxi-upstream-shims.py ROOT...')
@@ -155,6 +180,8 @@ def main():
             n += patch_a740(p)
         for p in base.rglob('NativeGOPPresenter.cpp'):
             n += patch_gop(p)
+        for p in base.rglob('emit_prelink.py'):
+            n += patch_prelink(p)
     print(f'bb79: {n} file(s) patched')
     return 0
 
