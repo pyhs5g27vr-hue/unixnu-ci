@@ -846,6 +846,25 @@ jobs:
         working-directory: UniXNU
         run: |
           cd out-ios17/fuxi/tree
+          # bb97: build-adreno-metal-bridge.py is meant to apply drivers/AdrenoMetal/bridge/patches
+          # to the pinned m2v checkout, but its prefix comparison leaves the Rust runtime without
+          # them (17 x E0599 for set_obs5_context / phase1_runtime_extras / snapshot). Apply the
+          # recorded patches first: the script then finds the fully patched tree and adds nothing.
+          if [ -d .cache/gpu-reference/metal2vulkan ] && [ -d drivers/AdrenoMetal/bridge/patches ]; then
+            ok=0; skip=0
+            for p in drivers/AdrenoMetal/bridge/patches/*.patch; do
+              if git -C .cache/gpu-reference/metal2vulkan apply --whitespace=nowarn "$p" 2>/dev/null; then
+                ok=$((ok+1))
+              else
+                skip=$((skip+1))
+              fi
+            done
+            echo "bb97: bridge patches applied=$ok already-present-or-failed=$skip"
+            git -C .cache/gpu-reference/metal2vulkan status --porcelain | wc -l
+            grep -c "set_obs5_context" .cache/gpu-reference/metal2vulkan/crates/metal2vulkan-runtime/src/*.rs 2>/dev/null || true
+          else
+            echo "bb97: no m2v checkout or no bridge/patches, leaving the build as it was"
+          fi
           # Minimal GpuScanoutPresenter.h optimization: kSources 4->6 (match kernel 6 mappings)
           python3 - <<'PGSP'
           from pathlib import Path
