@@ -737,7 +737,17 @@ jobs:
               ./unixnu build kernel -D ../device-ios17 -j 4
             }
           fi
-          find out-ios17 -name kernel.macho -print
+          # bb77: `find` exits 0 even when nothing matches, so this step used to pass
+          # without a kernel and only the GPU addon got uploaded.  Assert it.
+          K=$(find out-ios17 -name kernel.macho -not -path '*/.cache/*' -print | head -1)
+          if [ -z "$K" ]; then
+            echo "::error::bb77: ./unixnu build kernel returned 0 but produced no kernel.macho"
+            find out-ios17 -maxdepth 4 -type d | head -30 || true
+            echo '--- build.log tail ---'
+            tail -80 build.log 2>/dev/null || echo 'no build.log'
+            exit 1
+          fi
+          echo "bb77: kernel $K ($(stat -f %z "$K") bytes)"
 
       - name: kernel build errors (on failure)
         if: ${{ failure() && inputs.build_kernel }}
@@ -939,7 +949,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/up"
           command -v age >/dev/null || exit 0
-          K=$(find UniXNU/out-ios17 -path '*/kernel/kernel.macho' | head -1)
+          # bb77: the old pattern required a directory literally named `kernel`,
+          # so a kernel.macho anywhere else was silently not uploaded.
+          K=$(find UniXNU/out-ios17 -name kernel.macho -not -path '*/.cache/*' | head -1)
+          echo "bb77: uploading kernel from ${K:-<none>}"
           if [ -n "$K" ]; then
             tar -C "$(dirname "$K")" -czf "$RUNNER_TEMP/k.tgz" .
             age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/up/ios17-kernel.tgz.age" "$RUNNER_TEMP/k.tgz"; rm -f "$RUNNER_TEMP/k.tgz"
@@ -974,4 +987,12 @@ jobs:
         with:
           name: unixnu-fuxi-ios17-kernel
           path: ${{ runner.temp }}/up
+          if-no-files-found: warn
+
+      - name: upload build.log (always)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unixnu-fuxi-buildlog
+          path: UniXNU/build.log
           if-no-files-found: warn
