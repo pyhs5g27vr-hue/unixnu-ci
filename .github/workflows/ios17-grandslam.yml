@@ -283,15 +283,15 @@ jobs:
           # 2b2) Kerfand ceb99ca baseband (FuxiModem*, modem GLINK/QRTR, IPA, COACHZ bridge), verbatim; fuxi-modem=15 coachz-baseband=1
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/port-ceb-baseband.py"
           # Claude+Gemini 11-28: no IOMallocZero in the IPCC interrupt (gOwner lazy alloc -> zalloc panic without fuxi-modem)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-irqfix.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-irqfix.py" device device-ios17
           # Gemini 11-28: ApplePPM CPMSSupported 0xffffffff -> 0x80 (bit 7 baseband only; stops audiomxd bit 8 crash)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-ppm-bb-only.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-ppm-bb-only.py" device device-ios17
           # Gemini 11-28: post-SAHARA NAS 0x33 (roaming any) + DMS ONLINE (+12 s after low-power handshake)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-post-online.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-post-online.py" device device-ios17
           # Gemini 11-28 (bb9): quiet 1 Hz baseband UART spam + read SMEM crash reason on fatal=1
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-quiet.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-quiet.py" device device-ios17
           # Gemini 11-28 (bb12): CBQ_MAX_CLIENTS 64->128 (fixes WDA data-port client alloc) + handle type=4 NAS 0x24/0x51 indications
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-data-and-ind.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-data-and-ind.py" device device-ios17
           # Gemini 11-28 (bb10): FTM5 touch keepalive (20 s idle -> fts_start_sensing) + battery 10 s refresh
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-touch-keepalive.py" device device-ios17 UniXNU
           # deepseek bb31: CPU cap default 1600 MHz (minimal change on the daily kernel; no idle-time governor)
@@ -300,7 +300,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-cp-none-exempt.py" UniXNU
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-battery-10s.py" device device-ios17 UniXNU
           # claude 11-28: hardware watchdog armed before the modem probe (bbsel boot 1 hung there with no watchdog yet)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17 UniXNU
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/k-ceb99ca/zz-btd-launch-constraint.patch" UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
           grep -c gVscFixed device/package/FuxiBluetooth.cpp
           grep -c fuxi-logdump UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
