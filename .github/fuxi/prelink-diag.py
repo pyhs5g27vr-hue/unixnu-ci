@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 """prelink-diag.py TREE CACHE NATIVE...
 
-bb87 died in the fileset layout with
+Read-only diagnostics for the fileset layout failure
 
     ValueError: Native __DATA overlaps a retained segment     (fileset_layout.py:248)
 
-and neither build.log nor prelink.log records any sizes, so the next attempt would have
-been guesswork.  This prints exactly what the layout code consumes:
+It prints what the layout code consumes, and ranks the native __DATA symbols so the bytes
+to trim can be named:
 
-  * the base kernelcache's root segments and the native kernel's segments
-  * the native __DATA size against the original __DATA root, and the delta
-  * the native sections grouped by segment, then the largest sections, so it is obvious
-    whether the growth sits in __DATA,__data, __DATA,__bss, __DATA,__common or elsewhere
-  * every retained kext segment that lives inside the __DATA root and would block it
+  * base-cache roots, native segments, native section bytes per segment;
+  * the native __DATA size against the original __DATA root, and how far it is over the
+    room before the first retained kext segment;
+  * the retained kext segments sitting inside the __DATA root;
+  * **__DATA symbol ranking by address differencing** -- Mach-O nlist_64 has no size field,
+    so `nm -S` and `objdump --macho --syms` both report 0.  Sorting symbols by address and
+    taking `next_addr - this_addr` gives the real footprint, which is what actually needs to
+    shrink.  Undefined/absolute entries are skipped and the tail is clamped to the segment
+    end.
 
-Read-only: it opens files, prints, and changes nothing.  The layout raise stays untouched.
+Nothing here changes or suppresses anything.
 """
 import pathlib
+import re
+import subprocess
 import sys
 
 tree = pathlib.Path(sys.argv[1])
@@ -26,9 +32,39 @@ sys.path.insert(0, str(tree / 'kits/XnuPrelink'))
 
 from kc_image import Image      # noqa: E402
 
+HEX = re.compile(r'^([0-9a-fA-F]{8,16})\s+(\S)\s+(.+)$')
+
 
 def load(path):
     return Image(path.read_bytes())
+
+
+def rank_symbols(binary, lo, hi, limit=25):
+    """Symbols inside [lo,hi) ranked by the address gap to the next symbol."""
+    r = subprocess.run(['xcrun', 'llvm-nm', '-n', str(binary)],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        print(f'DIAG: nm failed for {binary}: {r.stderr.strip()[:120]}')
+        return
+    syms = []
+    for line in r.stdout.splitlines():
+        m = HEX.match(line.strip())
+        if not m:
+            continue
+        addr, kind, name = int(m.group(1), 16), m.group(2), m.group(3).strip()
+        if kind in ('U', 'u', 'A', 'a'):
+            continue
+        if lo <= addr < hi:
+            syms.append((addr, kind, name))
+    syms.sort()
+    gaps = []
+    for i, (addr, kind, name) in enumerate(syms):
+        nxt = syms[i + 1][0] if i + 1 < len(syms) else hi
+        gaps.append((nxt - addr, kind, addr, name))
+    gaps.sort(reverse=True)
+    print(f'DIAG: __DATA symbols ranked by address gap (top {limit} of {len(gaps)})')
+    for size, kind, addr, name in gaps[:limit]:
+        print(f'  {size:>8}  {kind}  {addr:#012x}  {name}')
 
 
 def main():
@@ -45,7 +81,6 @@ def main():
         print(f'DIAG: __DATA root va={data_root["va"]:#x} size={data_root["size"]:#x} '
               f'end={data_root["va"] + data_root["size"]:#x}')
 
-    # retained entries inside the __DATA root are what a grown native __DATA runs into
     blocked = []
     for name, (_, offset) in getattr(cache, 'entries', {}).items():
         if name == 'com.apple.kernel':
@@ -62,7 +97,7 @@ def main():
     if data_root:
         blocked.sort()
         print(f'DIAG: retained segments inside __DATA root: {len(blocked)}')
-        for begin, end, name, segname in blocked[:12]:
+        for begin, end, name, segname in blocked[:10]:
             print(f'  {begin:#x}..{end:#x}  {name} {segname}')
 
     for path in natives:
@@ -82,10 +117,6 @@ def main():
         for name, size in sorted(by_seg.items(), key=lambda kv: -kv[1]):
             print(f'  {name:<18} {size:#x}')
 
-        print('DIAG: native largest sections')
-        for sect in sorted(native.sections, key=lambda s: -s['size'])[:15]:
-            print(f'  {sect["segment"]},{sect["name"]:<24} {sect["size"]:#x}')
-
         data_sects = [s for s in native.sections if s['segment'] == '__DATA']
         if data_sects:
             print('DIAG: native __DATA sections')
@@ -93,13 +124,15 @@ def main():
                 print(f'  __DATA,{sect["name"]:<24} {sect["size"]:#x}')
 
         nd = next((s for s in native.segments if s['name'] == '__DATA'), None)
-        if nd and data_root:
-            print(f'DIAG: native __DATA size={nd["size"]:#x}  original={data_root["size"]:#x}  '
-                  f'delta={nd["size"] - data_root["size"]:+#x}')
+        if nd:
+            if data_root:
+                print(f'DIAG: native __DATA size={nd["size"]:#x}  original={data_root["size"]:#x}  '
+                      f'delta={nd["size"] - data_root["size"]:+#x}')
             if blocked:
                 room = blocked[0][0] - data_root['va']
                 print(f'DIAG: room before the first retained segment={room:#x}  '
                       f'over_by={nd["size"] - room:+#x}')
+            rank_symbols(path, nd['va'], nd['va'] + nd['size'])
     return 0
 
 

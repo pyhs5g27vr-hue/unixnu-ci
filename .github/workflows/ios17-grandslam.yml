@@ -747,14 +747,9 @@ jobs:
           NAT=$(find out-ios17 -name 'mach.development.bcm2837.unstripped.noctf' -not -path '*/.cache/*' | head -1)
           echo "native: ${NAT:-<none>}"
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/prelink-diag.py" "$T" "$C" "$NAT" || true
-          echo "== largest native symbols (nm; sizes are 0 on chained-fixups filesets) =="
-          if [ -n "$NAT" ]; then xcrun llvm-nm -S --size-sort "$NAT" 2>/dev/null | tail -5 || true; fi
           echo "== __DATA-ish symbols =="
-          echo "== largest symbols by size (objdump) =="
-          if [ -n "$NAT" ]; then
-            xcrun llvm-objdump --macho --syms "$NAT" 2>/dev/null \
-              | awk 'NF>=8 && $NF !~ /:$/ {print $(NF-3), $NF}' | sort -k1,1 | tail -40 || true
-          fi
+          # Mach-O nlist_64 has no size field, so nm -S and objdump --macho --syms both
+          # report 0; prelink-diag.py ranks __DATA by address differencing instead.
           if [ -n "$NAT" ]; then xcrun llvm-nm -S --size-sort "$NAT" 2>/dev/null \
             | grep -iE ' [bBdD] ' | tail -15 || true; fi
 
