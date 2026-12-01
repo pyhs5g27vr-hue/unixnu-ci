@@ -963,6 +963,41 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-metal-early.py" drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm
           # Claude+Gemini 11-28: serveScanout (scanout_scale copy) thread at USER_INTERACTIVE; fuxi-scanout-qos=0 = old
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-scanout-qos.py" drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm
+          # bb101: fuxi_scanout_scale_air lives in bridge/FuxiScanoutScaleAir.c, which the
+          # upstream plugin build never compiles, so the plugin link fails on it. Emit the
+          # shader AIR as a C array and define the symbol in a translation unit that is on
+          # the link line already.
+          python3 - <<'PYAIR'
+          from pathlib import Path
+          import subprocess
+
+          ll = Path('drivers/AdrenoMetal/shaders/scanout_convert.ll')
+          air = Path('build/fuxi-scanout.air')
+          air.parent.mkdir(parents=True, exist_ok=True)
+          if ll.is_file():
+              subprocess.run(['xcrun', 'llvm-as', str(ll), '-o', str(air)], check=True)
+              blob = air.read_bytes()
+              body = ','.join(str(b) for b in blob)
+              src = Path('drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm')
+              text = src.read_text()
+              if 'fuxi_scanout_air_blob' not in text:
+                  text += (
+                      '\n// bb101: AIR of shaders/scanout_convert.ll, the data FuxiScanoutScaleAir.c would embed.\n'
+                      'extern "C" {\n'
+                      'static const unsigned char fuxi_scanout_air_blob[] = {' + body + '};\n'
+                      '__attribute__((visibility("default")))\n'
+                      'const void *fuxi_scanout_scale_air(size_t *length) {\n'
+                      '    if (length) *length = sizeof(fuxi_scanout_air_blob);\n'
+                      '    return fuxi_scanout_air_blob;\n'
+                      '}\n'
+                      '}\n')
+                  src.write_text(text)
+                  print(f'bb101: appended fuxi_scanout_scale_air ({len(blob)} AIR bytes) to NativeAdrenoMetalPlugin.mm')
+              else:
+                  print('bb101: scanout AIR already embedded')
+          else:
+              print('bb101: no shaders/scanout_convert.ll, leaving the plugin alone')
+          PYAIR
           python3 scripts/build-adreno-metal-plugin.py --target ios17e --no-replay
           cd build
           if [ -d adreno-metal-plugin-ios17e ] && [ ! -e adreno-metal-plugin17e/NativeAdrenoMetal.bundle ]; then
