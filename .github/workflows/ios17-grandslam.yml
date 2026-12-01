@@ -135,7 +135,12 @@ jobs:
           if [ "${{ inputs.bases_profile }}" = "upstream" ] && [ -n "$ONE0001" ]; then
             # Step1C (bb67): apply the stashed 0001 with path exclusions. git am cannot
             # exclude paths, which is exactly why it failed inside reconstruct.sh.
-            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' "$ONE0001"
+            # bb84: reconstruct.sh already copies unixnu/patches/xnu-10063-arm64e/ into the
+            # tree, so the seven patch files 0001 carries are duplicates
+            # ("already exists in working directory").  Exclude them; the two scripts/ changes
+            # are what 0001 is actually for.
+            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' \
+              --exclude='patches/*' "$ONE0001"
             git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
               commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
             echo "bb83: 0001 applied with --exclude"
