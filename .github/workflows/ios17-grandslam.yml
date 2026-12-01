@@ -857,7 +857,7 @@ jobs:
             echo "bb98: patches $(ls drivers/AdrenoMetal/bridge/patches/*.patch 2>/dev/null | wc -l)"
             ok=0; skip=0; err=""
             for p in drivers/AdrenoMetal/bridge/patches/*.patch; do
-              if out=$(git -C $M apply --whitespace=nowarn "$p" 2>&1); then
+              if out=$(git -C $M apply --whitespace=nowarn "$PWD/$p" 2>&1); then
                 ok=$((ok+1))
               else
                 skip=$((skip+1))
