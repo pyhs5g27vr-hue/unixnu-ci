@@ -691,6 +691,11 @@ jobs:
           # the tree copies the script.
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/aes-abi-guard.py" \
             ../device ../device-ios17 UniXNU || true
+          # bb79: the upstream pins changed what these components provide.  ArmCpu 5f370269
+          # dropped the fuxi SGI counters and added arm64_platform_sleep_hook, and our a740
+          # patch calls a Gop symbol that only exists past 19ef3a75.
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-upstream-shims.py" \
+            UniXNU || true
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
