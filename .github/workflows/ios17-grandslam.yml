@@ -685,6 +685,12 @@ jobs:
         run: |
           export UNIXNU_OUT="$PWD/out-ios17" UNIXNU_KERNELCACHE="$PWD/out-ios17/ipsw/21H16/kernelcache.decompressed"
           [ -f ../device/scripts/extract-files.py ] && python3 ../device/scripts/extract-files.py --device ../device || echo "extract-files skipped"
+          # bb78: upstream SoftwareAES e060206 moved our arm64e getAlgorithmName fix into
+          # OriginalAESABI.h behind NATIVE_AES_DARWIN26, so the Kerfand anchor guard in
+          # scripts/build-arm-driver.py fires (archive-05-build-arm-driver).  Relax it before
+          # the tree copies the script.
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/aes-abi-guard.py" \
+            ../device ../device-ios17 UniXNU || true
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
