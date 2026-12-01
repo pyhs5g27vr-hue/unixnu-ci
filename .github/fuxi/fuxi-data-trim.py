@@ -75,6 +75,7 @@ def main():
     args = ap.parse_args()
 
     total = 0
+    scanned = 0
     for root in args.roots:
         base = pathlib.Path(root)
         if not base.is_dir():
