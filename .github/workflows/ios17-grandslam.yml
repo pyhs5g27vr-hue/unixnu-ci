@@ -379,13 +379,28 @@ jobs:
           fi
           ls device/drivers/Ath12kWifiLegacy/deps/linux/drivers/bus/mhi/host/boot.c
 
-          # 5) QcaBluetooth Linux btqca.c/.h (already in 0003, verify)
-          if [ ! -f UniXNU/drivers/QcaBluetooth/out/linux/btqca.h ]; then
-            for i in 1 2 3; do
-              (cd UniXNU/drivers/QcaBluetooth && python3 tools/prepare-linux.py) && break
-              sleep 20
-            done
+          # 5) QcaBluetooth Linux btqca.c/.h
+          # bb76: this used to assume the driver was "already in 0003".  On the upstream track
+          # bb69 stashes every kerfand/unixnu/commits/UniXNU patch and bb67 only re-applies
+          # 0001, so 0003 (the Bluetooth re-port) never lands and upstream UniXNU 4765758 has no
+          # drivers/QcaBluetooth at all.  bb75 died here with
+          #   cd: UniXNU/drivers/QcaBluetooth: No such file or directory   (x3)
+          # Stage the driver from its own repository, exactly as ios17-kernel.yml does, and only
+          # when it is missing -- the baseline track still gets it from 0003.
+          if [ ! -f UniXNU/drivers/QcaBluetooth/include/qbt.h ]; then
+            rm -rf "$RUNNER_TEMP/qcb"
+            git clone -q https://github.com/UniXNU/QcaBluetooth.git "$RUNNER_TEMP/qcb"
+            git -C "$RUNNER_TEMP/qcb" checkout -q 22ff97f93416
+            mkdir -p UniXNU/drivers/QcaBluetooth
+            (cd "$RUNNER_TEMP/qcb" && tar --exclude=.git -cf - .) | (cd UniXNU/drivers/QcaBluetooth && tar -xf -)
+            echo "bb76: staged UniXNU/drivers/QcaBluetooth from UniXNU/QcaBluetooth@$(git -C "$RUNNER_TEMP/qcb" rev-parse --short HEAD)"
+          else
+            echo "bb76: QcaBluetooth already present (0003 / baseline track)"
           fi
+          for i in 1 2 3; do
+            (cd UniXNU/drivers/QcaBluetooth && python3 tools/prepare-linux.py) && break
+            sleep 20
+          done
           ls UniXNU/drivers/QcaBluetooth/out/linux/btqca.h UniXNU/drivers/QcaBluetooth/out/linux/btqca.c
 
       - name: layer our enhancements (#10 nodim, #11 apps, FuxiHwdt, rstfix, QUD allowlist, 16K ring, -Wno-shadow)
