@@ -11,20 +11,19 @@ independently and is idempotent (each replacement removes its own anchor).
 
 2. arm64_platform_sleep_hook  New in 5f370269 ("enable platform suspend with the board
    sleep hook"): ArmCpu.cpp declares it weak_import and *assigns* to it, while the storage
-   belongs to a board XNU patch in osfml/arm64/cpu.c that this tree does not carry.
+   belongs to a board XNU patch in osfmk/arm64/cpu.c that this tree does not carry.
    Nothing else defines it, so give ArmCpu the storage.
 
 3. ...and then `&arm64_platform_sleep_hook` stops being a weak-import test and becomes
-   "address of an object", which clang rejects under -Werror,-Wpointer-bool-conversion:
-       ArmCpu.cpp:607:24: error: address of 'arm64_platform_sleep_hook' will always
-       evaluate to 'true' [-Werror,-Wpointer-bool-conversion]
+   "address of an object", which clang rejects under -Werror,-Wpointer-bool-conversion.
    Drop the term; the condition was always true anyway.
 
-4. native_gop_handoff_abandon  Our a740 port declares and calls it, but GopFramebuffer is
-   pinned at 19ef3a75, which has no such symbol (it is a fuxi addition in Kerfand's
-   drivers_GopFramebuffer/0001, not an upstream one -- 96c18349 does not have it either).
-   Make the declaration weak_import and guard the call, like the neighbouring
-   boot_log_export_put.
+4. native_gop_handoff_abandon  Our a740 port declares and calls it from clientClose().
+   It is a fuxi addition in Kerfand drivers_GopFramebuffer/0001 (abandonIfClient), not an
+   upstream one -- 96c18349 does not have it either.  Marking the a740 declaration
+   weak_import is NOT enough: arm64e still emits a strong `$auth_ptr` reference, so bb85
+   failed the kernel link on it.  Provide the symbol in Gop instead; the abandoned swap
+   then falls to the existing timeout path.
 """
 import pathlib
 import sys
@@ -81,6 +80,17 @@ A740_CALL_OLD = 'if(handoffTask_) {native_gop_handoff_abandon(handoffTask_);hand
 A740_CALL_NEW = ('if(handoffTask_) {if(native_gop_handoff_abandon) '
                  'native_gop_handoff_abandon(handoffTask_);handoffTask_=TASK_NULL;}')
 
+GOP_STUB = (
+    '\n'
+    '// bb86: the Adreno740 fuxi port calls this from AGXDeviceUserClient::clientClose().\n'
+    '// The real implementation is Kerfand drivers_GopFramebuffer/0001 (abandonIfClient),\n'
+    '// which needs a clientTask member that 19ef3a75 does not have; 96c18349 does not\n'
+    '// have it either.  A weak_import declaration is not enough -- arm64e still emits a\n'
+    '// strong $auth_ptr reference, which is what failed the bb85 kernel link -- so define\n'
+    '// the symbol here and let the abandoned swap fall to the existing timeout path.\n'
+    'extern "C" void native_gop_handoff_abandon(task_t task) { (void)task; }\n'
+)
+
 ARMcpu_EDITS = (
     (SLEEP_DECL_OLD, SLEEP_DECL_NEW, 'sleep decl'),
     (SLEEP_COND_OLD, SLEEP_COND_NEW, 'sleep cond'),
@@ -96,7 +106,7 @@ def patch_armcpu(path):
     edits = tuple(e for e in ARMcpu_EDITS
                   if not (e[2] == 'sgi counters' and 'volatile uint64_t armcpu_sgi_unexpected' in text))
     hits = 0
-    for old, new, tag in edits:
+    for old, new, _tag in edits:
         if old in text:
             text = text.replace(old, new, 1)
             hits += 1
@@ -120,6 +130,15 @@ def patch_a740(path):
     return 1
 
 
+def patch_gop(path):
+    text = path.read_text(encoding='utf-8')
+    if 'native_gop_handoff_abandon' in text:
+        return 0            # already defined (a future Gop patch) or already stubbed
+    path.write_text(text.rstrip('\n') + '\n' + GOP_STUB, encoding='utf-8')
+    print(f'bb86: appended the hand-off abandon stub to {path}')
+    return 1
+
+
 def main():
     if len(sys.argv) < 2:
         print('usage: fuxi-upstream-shims.py ROOT...')
@@ -134,6 +153,8 @@ def main():
             n += patch_armcpu(p)
         for p in base.rglob('NativeAdrenoPublish.cpp'):
             n += patch_a740(p)
+        for p in base.rglob('NativeGOPPresenter.cpp'):
+            n += patch_gop(p)
     print(f'bb79: {n} file(s) patched')
     return 0
 
