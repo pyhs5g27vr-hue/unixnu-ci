@@ -735,6 +735,19 @@ jobs:
           fi
           echo "bb77: kernel $K ($(stat -f %z "$K") bytes)"
 
+      - name: prelink diagnostics (segment sizes)
+        if: ${{ always() }}
+        working-directory: UniXNU
+        run: |
+          set +e
+          T="$PWD/out-ios17/fuxi/tree"
+          C="$PWD/out-ios17/ipsw/21H16/kernelcache.decompressed"
+          echo "== prelink diagnostics =="
+          ls -l "$C" 2>/dev/null || echo "no base kernelcache"
+          NAT=$(find out-ios17 -name 'mach.development.bcm2837.unstripped.noctf' -not -path '*/.cache/*' | head -1)
+          echo "native: ${NAT:-<none>}"
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/prelink-diag.py" "$T" "$C" "$NAT" || true
+
       - name: kernel build errors (on failure)
         if: ${{ failure() && inputs.build_kernel }}
         working-directory: UniXNU
