@@ -284,7 +284,16 @@ jobs:
           # Gemini 11-28: ApplePPM CPMSSupported 0xffffffff -> 0x80 (bit 7 baseband only; stops audiomxd bit 8 crash)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-ppm-bb-only.py" device device-ios17 UniXNU
           # Gemini 11-28: post-SAHARA NAS 0x33 (roaming any) + DMS ONLINE (+12 s after low-power handshake)
-          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-post-online.py" device device-ios17 UniXNU
+          if [ "${{ inputs.bases_profile }}" = "upstream" ]; then
+            # bb73: the new QcomBaseband rewrote coachz_baseband.cpp and removed the entire
+            # LPM state machine, so all four anchors this patch needs are gone. [phone-only]
+            # Skip it on the upstream track; re-port the ONLINE loop against the new state
+            # machine before the upstream package can be used for a baseband test.
+            echo "bb73: upstream track skips fuxi-bb-post-online.py, LPM anchors removed upstream"
+            echo "bb73: phone-only ONLINE loop needs re-porting to the new QcomBaseband"
+          else
+            python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-post-online.py" device device-ios17 UniXNU
+          fi
           # Gemini 11-28 (bb9): quiet 1 Hz baseband UART spam + read SMEM crash reason on fatal=1
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-modem-quiet.py" device device-ios17 UniXNU
           # Gemini 11-28 (bb12): CBQ_MAX_CLIENTS 64->128 (fixes WDA data-port client alloc) + handle type=4 NAS 0x24/0x51 indications
