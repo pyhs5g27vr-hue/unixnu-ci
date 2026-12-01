@@ -128,13 +128,27 @@ jobs:
             echo "bases_profile=baseline: keeping the pinned snapshot"
           fi
           bash kerfand/tools/reconstruct.sh "$GITHUB_WORKSPACE"
-          if [ "${{ inputs.bases_profile }}" = "upstream" ] && [ -f /tmp/fuxi-stash/0001-*.patch ]; then
+          # bb83: `[ -f /tmp/fuxi-stash/0001-*.patch ]` expanded to two files (UniXNU's and
+          # Adreno740's), bash reported "[: too many arguments", the test came back false and
+          # every "upstream" run since bb67 silently took the baseline else-branch below.
+          ONE0001=$(ls /tmp/fuxi-stash/0001-fuxi-arm64e-*.patch 2>/dev/null | head -1)
+          if [ "${{ inputs.bases_profile }}" = "upstream" ] && [ -n "$ONE0001" ]; then
             # Step1C (bb67): apply the stashed 0001 with path exclusions. git am cannot
             # exclude paths, which is exactly why it failed inside reconstruct.sh.
-            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' /tmp/fuxi-stash/0001-*.patch
+            git -C UniXNU apply --exclude='kits/*' --exclude='.gitignore' "$ONE0001"
             git -C UniXNU add -A && git -C UniXNU -c user.name=ci -c user.email=ci@localhost \
               commit -q -m "fuxi: arm64e xnu-10063 kernel (excl. pins)"
-            echo "bb67: 0001 applied with --exclude"
+            echo "bb83: 0001 applied with --exclude"
+            # bb83: BASES.upstream pins Adreno740 18384cb4 and AdrenoMetal a4f768f and
+            # GopFramebuffer 19ef3a75; each needs its fuxi port, and until now none of them
+            # was applied because the whole branch never ran.
+            git -C UniXNU/drivers/Adreno740 apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/a740-fuxi-on-18384cb4.patch"
+            git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: port onto 18384cb4 (BASES.upstream pin)"
+            git -C UniXNU/drivers/AdrenoMetal apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/AdrenoMetal.patch"
+            git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: port onto a4f768f (BASES.upstream pin)"
+            git -C UniXNU/drivers/GopFramebuffer apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/GopFramebuffer.patch"
+            git -C UniXNU/drivers/GopFramebuffer -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: direct scanout on 19ef3a75"
+            echo "bb83: fuxi ports applied on the upstream pins"
             git -C UniXNU log --oneline -3
             git -C UniXNU/drivers/Adreno740 log --oneline -2
             git -C UniXNU/drivers/AdrenoMetal log --oneline -2
