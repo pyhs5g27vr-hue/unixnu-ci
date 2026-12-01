@@ -29,8 +29,6 @@ independently and is idempotent (each replacement removes its own anchor).
 import pathlib
 import sys
 
-MARK = '# bb82: the hook is defined here'
-
 SLEEP_DECL_OLD = (
     'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) __attribute__((weak_import));\n'
 )
@@ -42,8 +40,8 @@ SLEEP_DECL_NEW = (
 
 SLEEP_COND_OLD = '    if (sleep == 1 && &arm64_platform_sleep_hook && !skipGic && psciConduit (&gSleepHvc)) {\n'
 SLEEP_COND_NEW = (
-    '    ' + MARK + ' (not weak_import), so &hook was always true and\n'
-    '    // -Werror,-Wpointer-bool-conversion rejected it.  Keep the original always-true intent.\n'
+    '    // bb82: the hook is now a definition, not a weak_import, so &hook was always true\n'
+    '    // and clang rejected it under -Werror,-Wpointer-bool-conversion.  Keep the intent.\n'
     '    if (sleep == 1 && !skipGic && psciConduit (&gSleepHvc)) {\n'
 )
 
