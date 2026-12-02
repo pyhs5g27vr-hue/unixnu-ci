@@ -241,6 +241,11 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-hwdt-early.py" device device-ios17 UniXNU
           # bb115: Gop 96c18349 needs queuedAfter() in the generated OriginalLegacyFramebufferABI.h (bb107 port)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-queued-after.py" device device-ios17
+          # bb116 (claude 12-02): display bank stage 1 window + drop the always-off stubs (fe951be; was only in ios17-kernel.yml)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/dpu-scanout-port.py" device device-ios17
+          grep -rln 'native_ufs_dpu_map (unsigned slot' device device-ios17 --include=NativeUfs.cpp
+          ! grep -rn 'native_ufs_dpu_map(unsigned, const uint64_t \*, unsigned) { return 0; }' device device-ios17 --include=Ios17LegacyDisplayProbe.cpp
+          echo "bb116: dpu-scanout-port applied"
           cp "$GITHUB_WORKSPACE/ci-self/.github/fuxi/k-ceb99ca/zz-btd-launch-constraint.patch" UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
           grep -c gVscFixed device/package/FuxiBluetooth.cpp
           grep -c fuxi-logdump UniXNU/patches/xnu-10063-arm64e/zz-btd-launch-constraint.patch
