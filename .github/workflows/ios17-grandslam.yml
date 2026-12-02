@@ -159,8 +159,13 @@ jobs:
             grep -c set_obs5_context UniXNU/drivers/AdrenoMetal/bridge/NativeMetalObjects.rs || true
             git -C UniXNU/drivers/AdrenoMetal apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/AdrenoMetal.patch"
             git -C UniXNU/drivers/AdrenoMetal -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: port onto a4f768f (BASES.upstream pin)"
-            git -C UniXNU/drivers/GopFramebuffer apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/GopFramebuffer.patch"
-            git -C UniXNU/drivers/GopFramebuffer -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: direct scanout on 19ef3a75"
+            # bb104: GopFramebuffer to 96c18349 (the UniXNU 0251c95b02 pin: direct pipeline, surface fence, fence irq, vsync pll,
+            # 2-stage latch) with Gemini's port of our display patch (b3a8, requested state, logical scaling, USB shot, vsync names).
+            git -C UniXNU/drivers/GopFramebuffer fetch -q origin 96c183498769aadd9af774ee71588570afb9b5e3
+            git -C UniXNU/drivers/GopFramebuffer checkout -q 96c183498769aadd9af774ee71588570afb9b5e3
+            echo "bb104: GopFramebuffer at $(git -C UniXNU/drivers/GopFramebuffer rev-parse --short HEAD)"
+            git -C UniXNU/drivers/GopFramebuffer apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/GopFramebuffer-96c18349.patch"
+            git -C UniXNU/drivers/GopFramebuffer -c user.name=ci -c user.email=ci@localhost               commit -q -m "fuxi: display port on 96c18349"
             echo "bb83: fuxi ports applied on the upstream pins"
             git -C UniXNU log --oneline -3
             git -C UniXNU/drivers/Adreno740 log --oneline -2
