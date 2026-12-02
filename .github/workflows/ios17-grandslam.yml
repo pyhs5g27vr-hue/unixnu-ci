@@ -245,6 +245,15 @@ jobs:
       - name: fixture additions (14 pairings for macOS CI LTO reference)
         working-directory: UniXNU
         run: |
+          # bb105 (Gemini+Claude 12-02): bb70 stashed every unixnu/diffs/*.diff, which also dropped kits_XnuPrelink.diff -
+          # 164 hand-verified 21H16 pairings (IOService::isInactive, IOEventSource::openGate, zfree, PAGE_SHIFT_CONST ...).
+          # Re-apply only its fixtures hunk; fileset_layout.py stays as the new base has it.
+          XPD=/tmp/fuxi-stash/kits_XnuPrelink.diff
+          test -f "$XPD"
+          XPJ="$PWD/kits/XnuPrelink/fixtures/fileset-21H16-symbols.json"
+          python3 -c 'import json,sys; f=json.load(open(sys.argv[1])); print("bb105 fixtures before:", {k: len(v) for k, v in f.items() if isinstance(v, list)})' "$XPJ"
+          git -C "$PWD/kits/XnuPrelink" apply -v --include='fixtures/fileset-21H16-symbols.json' "$XPD"
+          python3 -c 'import json,sys; f=json.load(open(sys.argv[1])); print("bb105 fixtures after:", {k: len(v) for k, v in f.items() if isinstance(v, list)}); assert any(e.get("native_symbol")=="__ZNK9IOService10isInactiveEv" for e in f["functions"]), "isInactive missing"; print("bb105: isInactive pairing present")' "$XPJ"
           cat > "$RUNNER_TEMP/fixture-adds.json" <<'JSON'
           [
            {"original": "0xfffffff0082da0a0", "original_size": 188, "original_sha256": "54ae08508e5387a6542c3700570c50384d0bd8c8464d7e2773fd8a29b4567627", "native_symbol": "_bdevsw_isfree", "evidence": "CI LTO reference pairing"},
@@ -791,6 +800,10 @@ jobs:
               grep -nE 'error:|fatal error:|Undefined symbols|ld: |Traceback|AssertionError|FileNotFoundError|ValueError|RuntimeError' "$OUT" \
                 | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -40
             fi
+            echo "### bb105: clang errors from compile.log files"
+            find out-ios17/fuxi/tree/build -name compile.log -newer build.log -o -name compile.log -mmin -120 2>/dev/null | sort -u | while read -r c; do
+              grep -q ": error:" "$c" && { echo "== $c"; grep -n -B2 -A6 ": error:" "$c" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | head -60; }
+            done
             for f in out-ios17/fuxi/logs/*.log; do
               [ -f "$f" ] || continue
               grep -nE 'error:|fatal error:|Undefined symbols|ld: |Traceback|AssertionError|FileNotFoundError|ValueError|RuntimeError' "$f" \
