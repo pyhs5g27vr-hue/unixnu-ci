@@ -154,8 +154,7 @@ jobs:
             # do not add them.  b25e48e5 is on the same main branch, has none of those
             # calls, and E3 proved it builds against m2v 87a869f7; our port patch applies
             # to it cleanly.
-            git -C UniXNU/drivers/AdrenoMetal fetch -q origin b25e48e51dfdf4b3889ede6e701ab7dd59929a03
-            git -C UniXNU/drivers/AdrenoMetal checkout -q FETCH_HEAD
+            # bb102: no re-pin; a4f768f (0251c95b02 pin) carries the m2v methods in its own bridge/patches/0002
             echo "bb100: AdrenoMetal pinned to $(git -C UniXNU/drivers/AdrenoMetal rev-parse --short HEAD)"
             grep -c set_obs5_context UniXNU/drivers/AdrenoMetal/bridge/NativeMetalObjects.rs || true
             git -C UniXNU/drivers/AdrenoMetal apply --index               "$GITHUB_WORKSPACE/ci-self/.github/fuxi/AdrenoMetal.patch"
@@ -811,7 +810,7 @@ jobs:
         run: |
           cd out-ios17/fuxi/tree
           # metalup2: pull UniXNU b04f131 GPU build scripts + 26 Mesa patches + ios17e support before Mesa/Turnip/Plugin builds
-          U=b04f131da9151182dbb26ce4e638fa8acc2933ac; M="$RUNNER_TEMP/unixnu-main"
+          U=0251c95b021d5bc023f388b63a5d9549106a6e99; M="$RUNNER_TEMP/unixnu-main"
           rm -rf "$M"; git init -q "$M"
           git -C "$M" fetch -q --depth=1 https://github.com/UniXNU/UniXNU.git "$U"
           git -C "$M" checkout -q FETCH_HEAD
@@ -859,7 +858,7 @@ jobs:
           # to the pinned m2v checkout, but its prefix comparison leaves the Rust runtime without
           # them (17 x E0599 for set_obs5_context / phase1_runtime_extras / snapshot). Apply the
           # recorded patches first: the script then finds the fully patched tree and adds nothing.
-          if [ -d .cache/gpu-reference/metal2vulkan ] && [ -d drivers/AdrenoMetal/bridge/patches ]; then
+          if false && [ -d .cache/gpu-reference/metal2vulkan ] && [ -d drivers/AdrenoMetal/bridge/patches ]; then
             M=.cache/gpu-reference/metal2vulkan
             echo "bb98: HEAD $(git -C $M rev-parse HEAD 2>&1)"
             echo "bb98: top  $(git -C $M rev-parse --show-toplevel 2>&1)"
