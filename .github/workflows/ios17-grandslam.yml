@@ -369,8 +369,8 @@ jobs:
           t = open(p).read()
           sig = 'int sheng_boot_watchdog_policy(void *process, uint64_t scratch) {\n'
           assert t.count(sig) == 1, 'sheng_boot_watchdog_policy anchor'
-          head = '// fuxi hardware watchdog (included below)\nstatic void fuxi_hwdt_start(void);\n'
-          t = t.replace(sig, sig + ' fuxi_hwdt_start();\n', 1)
+          head = '// fuxi hardware watchdog (included below)\nstatic void fuxi_hwdt_start(void);\nstatic volatile int fuxi_hwdt_launchd;\n'
+          t = t.replace(sig, sig + ' fuxi_hwdt_start(); fuxi_hwdt_launchd = 1;\n', 1)
           i = t.index('static const char policy_head[]')
           t = t[:i] + head + t[i:] + '\n' + inc
           open(p, 'w').write(t); print('hwdt added to', p)
@@ -607,7 +607,8 @@ jobs:
               ./unixnu build kernel -D ../device-ios17 -j 4
             }
           fi
-          find out-ios17 -name kernel.macho -print
+          KM=$(find out-ios17 -name kernel.macho -print); echo "$KM"
+          test -n "$KM" || { echo "::error::bb109: no kernel.macho produced"; exit 1; }
 
       - name: kernel build errors (on failure)
         if: ${{ failure() && inputs.build_kernel }}

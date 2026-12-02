@@ -23,6 +23,9 @@ static unsigned fuxi_hwdt_ticks;
 static timer_call_data_t fuxi_hwdt_timer;
 volatile uint32_t fuxi_hwdt_state[4];   // [0] stage/error, [1] pings, [2] SDAM before, [3] SDAM after
 static unsigned fuxi_hwdt_bark;
+// claude 12-02: fuxi-hwdt-boot=<s> - stop pinging if the launchd policy hook has not run <s> s after arming (soft boot hang).
+static unsigned fuxi_hwdt_boot;
+static volatile int fuxi_hwdt_launchd;
 extern int armcpu_spi_attach(uint32_t, _Bool, void (*)(void *), void *, uint32_t *, uint64_t *) __attribute__((weak_import));
 // Bark (claude + Gemini 11-27): XNU prints only the panic title here, so print the state first.
 extern volatile uint32_t armcpu_core_timer[8] __attribute__((weak_import));
@@ -89,6 +92,10 @@ static void fuxi_hwdt_tick(timer_call_param_t p0, timer_call_param_t p1) {
     fuxi_hwdt_state[0] = 0x7e57;
     return;
   }
+  if (fuxi_hwdt_boot && !fuxi_hwdt_launchd && fuxi_hwdt_ticks >= fuxi_hwdt_boot) {
+    fuxi_hwdt_state[0] = 0xb007;   // boot deadline passed before launchd: let Gunyah bite -> fastboot
+    return;
+  }
   if (panic_active() || (&debug_mode_active && debug_mode_active())) {
     fuxi_hwdt_state[0] = 0xdead;   // stop pinging: Gunyah bites after fuxi-hwdt seconds -> fastboot
     return;
@@ -110,6 +117,8 @@ static void fuxi_hwdt_start(void) {
   if (secs > 32) secs = 32;   // Gunyah reserves values above 0x8000 ms
   (void)PE_parse_boot_argn("fuxi-hwdt-test", &fuxi_hwdt_test, sizeof(fuxi_hwdt_test));
   (void)PE_parse_boot_argn("fuxi-hwdt-bark", &fuxi_hwdt_bark, sizeof(fuxi_hwdt_bark));
+  (void)PE_parse_boot_argn("fuxi-hwdt-boot", &fuxi_hwdt_boot, sizeof(fuxi_hwdt_boot));
+  if (fuxi_hwdt_boot && fuxi_hwdt_boot < 60) fuxi_hwdt_boot = 60;
   int32_t st = fuxi_gh_call(FuxiGhStatus, 0, 0);
   if (st != 0) {
     fuxi_hwdt_state[0] = 0xe0;
@@ -162,8 +171,8 @@ static void fuxi_hwdt_start(void) {
     clock_interval_to_deadline(1000, 1000 * 1000, &deadline);
     (void)timer_call_enter(&fuxi_hwdt_timer, deadline, TIMER_CALL_SYS_CRITICAL);
   }
-  printf("fuxi hwdt: Gunyah watchdog %s (enable %d, timer_call), bite after %u s without pings (test %u)\n",
-         r3 == 0 ? "armed" : "NOT armed", r3, secs, fuxi_hwdt_test);
+  printf("fuxi hwdt: Gunyah watchdog %s (enable %d, timer_call), bite after %u s without pings (test %u, boot deadline %u)\n",
+         r3 == 0 ? "armed" : "NOT armed", r3, secs, fuxi_hwdt_test, fuxi_hwdt_boot);
 }
 // claude 11-28: called from Ios17LegacyDisplayProbe.cpp before the modem probe (fuxi-hwdt-early.py); fuxi_hwdt_start is once-only.
 void fuxi_hwdt_start_early(void);
