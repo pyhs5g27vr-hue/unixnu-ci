@@ -208,5 +208,7 @@ tt = TP.read_text()
 assert "'ios17e': 'build/mesa-tu-ios17e'" in tt, 'turnip OUT ios17e missing'
 assert "-Wl,-fixup_chains" in tt, 'turnip -Wl,-fixup_chains missing'
 m = re.search(r'PATCHES = \[.*?\]', BP.read_text(), re.S)
-assert m and m.group(0).count('.patch') == 0, 'bridge PATCHES expected empty on b04f131'
-print('  ALL CHECKS PASSED (MinimumOSVersion=17.0 for ios17e, ARM64E PAC on, Turnip fixup_chains on, PATCHES=0)')
+# bb103b (Claude 12-02): b04f131 had PATCHES = []; 0251c95b02 lists AdrenoMetal's bridge/patches, which the build needs.
+assert m, 'bridge PATCHES list not found'
+print(f"  bridge PATCHES entries: {m.group(0).count('.patch')}")
+print('  ALL CHECKS PASSED (MinimumOSVersion=17.0 for ios17e, ARM64E PAC on, Turnip fixup_chains on, PATCHES listed)')
