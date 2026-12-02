@@ -561,6 +561,8 @@ jobs:
           # bb112 (claude 12-02): Adreno740 18384cb4 puts native __DATA ~12 KiB over the first retained kext; only the
           # NativeUfs GPT-check buffers (20 KiB, used once) become lazy IOMalloc. BootLog / watchdog policy untouched.
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-data-trim-ufs.py" ../device ../device-ios17 . --apply
+          # bb114 (claude 12-02): the FuxiButtons task sampler watches backboardd (input-dead state, backboardd ~70% CPU)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-sample-backboardd.py" ../device ../device-ios17 .
           ./unixnu defconfig fuxi_ios17_kernel_defconfig -D ../device-ios17
           T="$PWD/out-ios17/fuxi/tree"
           REF="$T/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"
