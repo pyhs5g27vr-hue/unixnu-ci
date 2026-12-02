@@ -178,6 +178,16 @@ jobs:
           have = {e['original'] for e in f['functions']}
           new = [e for e in adds if e['original'] not in have]
           f['functions'].extend(new)
+          WC, NC = '__ZN8OSSymbol11withCStringEPKc', '__ZN8OSSymbol17withCStringNoCopyEPKc'
+          want = {'0xfffffff00831f748': WC, '0xfffffff00831f5dc': NC}
+          hit = {}
+          for e in f['functions']:
+              o = e['original'].lower()
+              if o in want:
+                  print('ossym before:', o, e.get('original_size'), e['native_symbol'])
+                  e['native_symbol'] = want[o]; hit[o] = 1
+                  print('ossym after :', o, e['native_symbol'])
+          assert len(hit) == 2, 'ossym swap: found %r' % hit
           json.dump(f, open(p, 'w'), indent=2); open(p, 'a').write('\n')
           print('fixture: added', len(new), 'of', len(adds), '; functions now', len(f['functions']))
           PY
