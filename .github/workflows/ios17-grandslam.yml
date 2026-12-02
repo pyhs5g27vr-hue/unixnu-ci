@@ -702,6 +702,10 @@ jobs:
             grep -n "fileset_reference.is_file" "$PRELINK_PY" | head -2 || echo "bb41: sed did not match, continuing"
           fi
           if ! ./unixnu build kernel -D ../device-ios17 -j 4 2>&1 | tee build.log; then
+            echo "=== bb104b: full compiler errors of build-ios17-legacy-display"
+            (cd "$T" && python3 "$T/scripts/build-ios17-legacy-display.py" > /tmp/legacy.log 2>&1); echo "bb104b legacy rc=$? lines=$(wc -l < /tmp/legacy.log)"
+            grep -n -B4 -A8 "error:" /tmp/legacy.log | head -120 || echo "bb104b: no error: line in /tmp/legacy.log"
+            cp /tmp/legacy.log legacy-display.log || true
             test -d "$T/.cache/xnu-work"
             echo "=== RELEASE LTO reference"
             python3 - "$T/scripts/build-fileset-release-reference.py" <<'PY'
