@@ -272,6 +272,9 @@ jobs:
           # 2c) fuxi-oslog=<process>: Kerfand oslog mirror for any process (default bluetoothd), in-line edits only
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/oslog-any.py" UniXNU/patches/xnu-10063-arm64e/zz-btd-oslog-probe.patch
           grep -c fuxi-oslog UniXNU/patches/xnu-10063-arm64e/zz-btd-oslog-probe.patch
+          # bb130 (Claude 12-04): fuxi-oslog=<process> also selects the zz-msg-probe btmsg + failing-syscall traces (default bluetoothd)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/msg-any.py" UniXNU/patches/xnu-10063-arm64e/zz-msg-probe.patch
+          grep -c fuxi-oslog UniXNU/patches/xnu-10063-arm64e/zz-msg-probe.patch
 
           # 3) Init single-commit git repos for device and drivers so build scripts can call git rev-parse HEAD
           for r in device/drivers/*/ device/kits/*/ device; do
