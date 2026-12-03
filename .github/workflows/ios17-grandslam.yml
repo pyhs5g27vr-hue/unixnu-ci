@@ -239,6 +239,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-bb-data-and-ind.py" device device-ios17 UniXNU
           # bb125 (Claude 12-03): keep asking the modem to register after CommCenter brings the radio online late
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/bbreg-kick.py" device device-ios17 UniXNU
+          # bb126 (Claude 12-03): BatteryData.Qmax as an array (PerfPowerService crash loop)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/qmax-array.py" device device-ios17 UniXNU "$GITHUB_WORKSPACE/kerfand"
           # Gemini 11-28 (bb10): FTM5 touch keepalive (20 s idle -> fts_start_sensing) + battery 10 s refresh
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-touch-keepalive.py" device device-ios17 UniXNU
           # deepseek bb31: CPU cap default 1600 MHz (minimal change on the daily kernel; no idle-time governor)
