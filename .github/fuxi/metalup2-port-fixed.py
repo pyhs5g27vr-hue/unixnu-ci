@@ -208,5 +208,7 @@ tt = TP.read_text()
 assert "'ios17e': 'build/mesa-tu-ios17e'" in tt, 'turnip OUT ios17e missing'
 assert "-Wl,-fixup_chains" in tt, 'turnip -Wl,-fixup_chains missing'
 m = re.search(r'PATCHES = \[.*?\]', BP.read_text(), re.S)
-assert m and m.group(0).count('.patch') == 0, 'bridge PATCHES expected empty on b04f131'
-print('  ALL CHECKS PASSED (MinimumOSVersion=17.0 for ios17e, ARM64E PAC on, Turnip fixup_chains on, PATCHES=0)')
+n_bp = m.group(0).count('.patch') if m else -1
+# bb122d: b04f131 has no runtime patches; 1377404 (AdrenoMetal bfb49d4) lists 0001..0014 + 0096
+assert m and (n_bp == 0 if REF.startswith('b04f131') else n_bp >= 1), ('bridge PATCHES', REF, n_bp)
+print(f'  ALL CHECKS PASSED (MinimumOSVersion=17.0 for ios17e, ARM64E PAC on, Turnip fixup_chains on, PATCHES={n_bp})')

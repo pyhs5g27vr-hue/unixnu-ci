@@ -645,7 +645,8 @@ jobs:
         run: |
           cd out-ios17/fuxi/tree
           # metalup2: pull UniXNU b04f131 GPU build scripts + 26 Mesa patches + ios17e support before Mesa/Turnip/Plugin builds
-          U=b04f131da9151182dbb26ce4e638fa8acc2933ac; M="$RUNNER_TEMP/unixnu-main"
+          # bb122d: GPU build scripts from UniXNU 1377404 (pins AdrenoMetal bfb49d4: runtime patches + 10 Turnip patches)
+          U=137740473de6ce9026484f69eb3c5d1703cf77ee; M="$RUNNER_TEMP/unixnu-main"
           rm -rf "$M"; git init -q "$M"
           git -C "$M" fetch -q --depth=1 https://github.com/UniXNU/UniXNU.git "$U"
           git -C "$M" checkout -q FETCH_HEAD
