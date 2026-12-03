@@ -743,8 +743,11 @@ jobs:
                   n += 1
           # iPhoneOS26.5 SDK: MTLBarrierScopeRenderTargets is API_UNAVAILABLE(ios); same value (1 << 2) by number
           old = 'MTLBarrierScopeBuffers|MTLBarrierScopeTextures|MTLBarrierScopeRenderTargets'
-          assert s.count(old) == 1, ('barrier scope anchor', s.count(old))
-          s = s.replace(old, 'MTLBarrierScopeBuffers|MTLBarrierScopeTextures|(MTLBarrierScope)(1 << 2)')
+          if s.count(old) == 1:
+              s = s.replace(old, 'MTLBarrierScopeBuffers|MTLBarrierScopeTextures|(MTLBarrierScope)(1 << 2)')
+          else:
+              assert 'kRenderTargetsScope=static_cast<MTLBarrierScope>(1u<<2)' in s, ('barrier scope: neither old anchor nor upstream 8ae847d form', s.count(old))
+              print('barrier scope: upstream 8ae847d already uses the value (1u<<2)')
           assert 'MTLBarrierScopeRenderTargets' not in s, 'MTLBarrierScopeRenderTargets still used'
           p.write_text(s)
           print('guarded SDK26 enum shims:', n, '+ barrier scope render targets by value')
