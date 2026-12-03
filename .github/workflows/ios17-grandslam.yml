@@ -85,6 +85,8 @@ jobs:
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
           # bb123 (Gemini G18, Claude 12-03): fbRow() must not read VIG0 as physical memory when it holds an SMMU IOVA (direct scanout)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fbrow-guard.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17" "$GITHUB_WORKSPACE/UniXNU"
+          # bb125c (Claude 12-03): fbRow() reads only a mapping that matches VIG0 now (J1-nobb panic x24=0x16000000)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fbrow-guard2.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17" "$GITHUB_WORKSPACE/UniXNU"
           git -C UniXNU/drivers/AdrenoMetal fetch -q origin bfb49d4e7230e03898a51dea0d51c2ba79e69645
           git -C UniXNU/drivers/AdrenoMetal checkout -q bfb49d4e7230e03898a51dea0d51c2ba79e69645
           # bb122: AdrenoMetal = UniXNU main 1377404 pin bfb49d4 (#77/#79/#84/M5.0); pacing + #74 are upstream now
