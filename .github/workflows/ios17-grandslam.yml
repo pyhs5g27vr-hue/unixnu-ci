@@ -80,6 +80,9 @@ jobs:
           git -C UniXNU/drivers/Adreno740 apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/a740-fuxi-on-18384cb4.patch"
           git -C UniXNU/drivers/Adreno740 -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: port onto 18384cb4 (bb110)"
           echo "bb110: Adreno740 at $(git -C UniXNU/drivers/Adreno740 rev-parse --short HEAD~1)"
+          # bb128 (Claude 12-04): UniXNU/Adreno740 PR #35 verbatim (base 18384cb4): dropViews releases every removed IOMemoryMap
+          git -C UniXNU/drivers/Adreno740 apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/a740-pr35-dropviews.patch"
+          grep -c "map->release();" UniXNU/drivers/Adreno740/NativeAdrenoPublish.cpp
           # bb121: 11-25 318eef9 again: drop GopFramebuffer debug 0004..0010, keep df4a905 + stride, lock-free single-ring fences
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fix-direct-scanout.py" UniXNU/drivers/GopFramebuffer UniXNU/drivers/Adreno740
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
