@@ -248,6 +248,8 @@ jobs:
           # (signal came and went: bridge TX queue full, 2/3 of QRTR sends were retries, CommCenter reset its clients)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/qrtr-stall.py" device device-ios17 UniXNU
           grep -rc "qrtr_flow_tick(&link" device --include=fuxi_modem.c
+          # bb149 (Claude 12-04): the recovery runs only with >= 12 idle modem intents (unguarded it held all 48 -> link frozen)
+          grep -rc "if (idle >= 12u) qrtr_flow_tick" device --include=fuxi_modem.c
           # bb117 (Gemini+claude 12-02): COACHZ reports one SIM slot (UIM 0x2f/0x32 rewrite) - CommCenter map::at crash loop
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fuxi-uim-1slot.py" device device-ios17 UniXNU
           # Claude+Gemini 11-28: no IOMallocZero in the IPCC interrupt (gOwner lazy alloc -> zalloc panic without fuxi-modem)

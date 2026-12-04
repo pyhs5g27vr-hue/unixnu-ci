@@ -7,7 +7,8 @@ Why (COM3 12-04 13:46, J1-bb127 daily, 15 min up): the modem stays registered (4
 QRTR tx 14271 of which 9777 retries, ~13 frames/s get out, a RESUME_TX ~every 2 s; the bridge TX queue (1024) is full and drops
 CommCenter's UIM/NAS/DMS requests ("txdrop: queue full", 208 in 15 min), CommCenter times out, frees its clients ("mdrop ... client
 free") and opens new ones every ~25 s. Upstream: a destination held at the high watermark 300 ms gets its credit back.
-(Claude 12-04, bb139)"""
+(Claude 12-04, bb139)
+bb149 (Claude 12-04 23:30): the call is guarded on >= 12 idle modem GLINK intents (forced sends held all 48 -> no signal)."""
 import sys
 from pathlib import Path
 
@@ -64,7 +65,14 @@ C_NEW = C_OLD + ('\n'
 M_OLD = ('    if (!link->channel) return;\n'
          '    modem_glink_poll(&link->glink);\n')
 M_NEW = ('    if (!link->channel) return;\n'
-         '    qrtr_flow_tick(&link->qrtr, fuxi_modem_now_ms());   /* ljhhkx529 059b3efe: stalled credit comes back */\n'
+         '    {   /* ljhhkx529 059b3efe: stalled credit comes back. Claude 12-04 bb149: only while the modem still offers idle\n'
+         '           intents. A forced send the modem does not consume holds one of its intents (no RX_DONE); unguarded, two\n'
+         '           recoveries on port 65 held all 48 and froze the whole link (no signal). Keep 12 for the other services. */\n'
+         '        unsigned idle = 0;\n'
+         '        for (unsigned k = 0; k < MODEM_GLINK_MAX_REMOTE_INTENTS; ++k)\n'
+         '            if (link->channel->remote[k].valid && !link->channel->remote[k].busy) idle++;\n'
+         '        if (idle >= 12u) qrtr_flow_tick(&link->qrtr, fuxi_modem_now_ms());\n'
+         '    }\n'
          '    modem_glink_poll(&link->glink);\n')
 
 def patch(p, pairs, mark):
