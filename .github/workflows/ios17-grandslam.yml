@@ -507,6 +507,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/wifi-fastjoin.py" "$GITHUB_WORKSPACE"
           # bb133 (Claude 12-04): UniXNU-evb10 WifiNet.cpp: accept set 383 (property list) / 470 / 471 (flags); refused, wifid never auto-joined
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/wifinet-props.py" "$GITHUB_WORKSPACE"
+          # bb147 (Gemini 12-04): scan_result 1228B zero-pad + rate_count=8 + accept set 25/419/473 + scan-req/IE diag
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/wifinet-diag-scan.py" "$GITHUB_WORKSPACE"
           grep -rl "case kProperty:" "$GITHUB_WORKSPACE" --include=FuxiWifiNet.cpp
 
       - name: uefi-fuxi (pinned fuxi.dtb)

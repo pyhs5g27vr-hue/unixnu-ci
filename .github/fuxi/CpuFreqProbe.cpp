@@ -240,9 +240,10 @@ void governorThread(void *, wait_result_t) {
         }
         if (frameAbs && &native_adreno_method_stats) {
             const uint32_t now = native_adreno_method_stats[5][0] + native_adreno_method_stats[19][0];
-            recent = ((recent << 1) | (now != submits)) & 15;
+            const uint32_t delta = now - submits;
+            recent = ((recent << 1) | (delta != 0)) & 15;
             submits = now;
-            if (__builtin_popcount(recent) >= 2) {
+            if (delta >= 2 || __builtin_popcount(recent) >= 2) {
                 if (t >= frameEnd) native_cpufreq_frame[0] = native_cpufreq_frame[0] + 1;
                 frameEnd = t + frameAbs;
             }
@@ -275,8 +276,8 @@ void governorThread(void *, wait_result_t) {
                 ready[d] = true;
             }
             unsigned want = l.count - 1;
-            if (busy[d] < 900) {
-                const uint64_t need = l.khz[cur[d]] * busy[d] * 125 / 100000;
+            if (busy[d] < 800) {
+                const uint64_t need = l.khz[cur[d]] * busy[d] * 140 / 100000;
                 want = 0;
                 while (want + 1 < l.count && l.khz[want] < need) ++want;
             }
@@ -291,12 +292,10 @@ void governorThread(void *, wait_result_t) {
             }
             if (framing)
                 while (want + 1 < l.count && (uint64_t)l.khz[want] * 100 < (uint64_t)l.khz[l.count - 1] * gFramePct) ++want;
-            if (d > 0) {
-                quiet[d] = busy[d] < 100 ? quiet[d] + 1 : 0;
-                if (boost) want = l.count - 1;
-                else if (quiet[d] < 12)
-                    while (want + 1 < l.count && l.khz[want] * 2 < l.khz[l.count - 1]) ++want;
-            }
+            quiet[d] = busy[d] < 100 ? quiet[d] + 1 : 0;
+            if (boost) want = l.count - 1;
+            else if (quiet[d] < (d > 0 ? 12u : 8u))
+                while (want + 1 < l.count && l.khz[want] * 2 < l.khz[l.count - 1]) ++want;
             if (want > cur[d]) {
                 cur[d] = want; down[d] = 0; setLevel(d, want); ++changes[d];
             } else if (want < cur[d]) {
@@ -354,7 +353,7 @@ extern "C" void sheng_cpufreq_poll(void) {
 }
 
 extern "C" void sheng_cpufreq_probe(void) {
-    unsigned mode = 0, capMHz = 0, minMHz = 0, boostMs = 1000, frameMs = 300, framePct = 60;
+    unsigned mode = 0, capMHz = 0, minMHz = 0, boostMs = 1000, frameMs = 300, framePct = 70;
     PE_parse_boot_argn("sheng-cpufreq", &mode, sizeof(mode));
     PE_parse_boot_argn("sheng-cpufreq-cap", &capMHz, sizeof(capMHz));
     PE_parse_boot_argn("sheng-cpufreq-min", &minMHz, sizeof(minMHz));
