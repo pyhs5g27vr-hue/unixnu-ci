@@ -91,6 +91,9 @@ jobs:
           # bb136 (Claude 12-04): UniXNU/GopFramebuffer e711666625 verbatim: direct-scanout fence poll 100 us, latch poll 200 us
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/gop-pollcad.py" UniXNU/drivers/GopFramebuffer
           grep -c -E "(fence|latch)Timer->setTimeoutUS\((100|200)\)" UniXNU/drivers/GopFramebuffer/NativeLegacyDisplay.cpp
+          # bb137 (Claude 12-04): USB screenshot snapshots the direct scanout first (boot-ci-shot 11-20 behaviour; shots were black)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/gop-shot-direct.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17"
+          grep -c "fuxi 12-04 (bb137)" "$GITHUB_WORKSPACE/device/ios17/submodule-patches/GopFramebuffer.patch"
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
           # bb123 (Gemini G18, Claude 12-03): fbRow() must not read VIG0 as physical memory when it holds an SMMU IOVA (direct scanout)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fbrow-guard.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17" "$GITHUB_WORKSPACE/UniXNU"
