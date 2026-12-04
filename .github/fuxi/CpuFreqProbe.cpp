@@ -222,7 +222,8 @@ void governorThread(void *, wait_result_t) {
     uint32_t touches = &native_hid_input_events ? native_hid_input_events[6] : 0;
     uint64_t frameAbs = 0, frameEnd = 0;
     nanoseconds_to_absolutetime((uint64_t)gFrameMs * 1000000, &frameAbs);
-    uint32_t submits = &native_adreno_method_stats ? native_adreno_method_stats[5][0] : 0, recent = 0;
+    /* fuxi 12-04: Turnip submits through Method 19 (SubmitManifest) as well as Method 5; counting only 5 left the frame floor at 0/0 */
+    uint32_t submits = &native_adreno_method_stats ? native_adreno_method_stats[5][0] + native_adreno_method_stats[19][0] : 0, recent = 0;
     uint64_t winNs = 0, khzNs[3] = {}, busyNs[3] = {};
     uint32_t changes[3] = {};
     for (;;) {
@@ -238,7 +239,7 @@ void governorThread(void *, wait_result_t) {
             boostEnd = t + boostAbs;
         }
         if (frameAbs && &native_adreno_method_stats) {
-            const uint32_t now = native_adreno_method_stats[5][0];
+            const uint32_t now = native_adreno_method_stats[5][0] + native_adreno_method_stats[19][0];
             recent = ((recent << 1) | (now != submits)) & 15;
             submits = now;
             if (__builtin_popcount(recent) >= 2) {
@@ -340,13 +341,14 @@ extern "C" void sheng_cpufreq_poll(void) {
     const uint64_t now = mach_absolute_time();
     if (!lastPrint || now - lastPrint >= printEvery) {
         lastPrint = now;
-        printf("fuxi cpufreq: m%u %s | gov d0 %u/%uMHz/%u%% d1 %u/%uMHz/%u%% d2 %u/%uMHz/%u%% boost %u frame %u/%u idle %d\n",
+        printf("fuxi cpufreq: m%u %s | gov d0 %u/%uMHz/%u%% d1 %u/%uMHz/%u%% d2 %u/%uMHz/%u%% boost %u frame %u/%u idle %d gpu %d m5 %u m19 %u\n",
                gMode, native_cpufreq_row,
                native_cpufreq_gov[0], native_cpufreq_gov[1], native_cpufreq_gov[2],
                native_cpufreq_gov[3], native_cpufreq_gov[4], native_cpufreq_gov[5],
                native_cpufreq_gov[6], native_cpufreq_gov[7], native_cpufreq_gov[8],
                native_cpufreq_boosts, native_cpufreq_frame[0], native_cpufreq_frame[1],
-               sheng_cpu_idle_mach_impl != nullptr);
+               sheng_cpu_idle_mach_impl != nullptr, &native_adreno_method_stats != nullptr,
+               &native_adreno_method_stats ? native_adreno_method_stats[5][0] : 0, &native_adreno_method_stats ? native_adreno_method_stats[19][0] : 0);
     }
     lck_mtx_unlock(gLock);
 }
