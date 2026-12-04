@@ -120,6 +120,11 @@ jobs:
           git -C UniXNU/drivers/Adreno740 log --oneline -3
           git -C UniXNU/drivers/AdrenoMetal log --oneline -3
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
+          # bb151 (Gemini 12-05): track UniXNU main ArmCpu pin 7620b651 (PR #8 timer PPI prio + SPI IPI serialize, PR #7 sleep, PR #6 GIC, 4168c17 asm)
+          git -C UniXNU/drivers/ArmCpu fetch -q origin 7620b6517dd101e13467d1bf7eb27602ea6b2d2a
+          git -C UniXNU/drivers/ArmCpu checkout -q 7620b6517dd101e13467d1bf7eb27602ea6b2d2a
+          git -C UniXNU/drivers/ArmCpu apply --index "$GITHUB_WORKSPACE/ci-self/.github/fuxi/armcpu-fuxi-sgi-guard.patch"
+          git -C UniXNU/drivers/ArmCpu -c user.name=ci -c user.email=ci@localhost commit -q -m "fuxi: SGI guard on upstream 7620b651 (bb151)"
           git -C UniXNU/drivers/ArmCpu log --oneline -2
           ls -la UniXNU/drivers/SoftwareAES/OriginalAESABI.h
           # Record the reconstructed local submodule commits in UniXNU so `./unixnu build`
@@ -694,7 +699,8 @@ jobs:
           cd out-ios17/fuxi/tree
           # metalup2: pull UniXNU b04f131 GPU build scripts + 26 Mesa patches + ios17e support before Mesa/Turnip/Plugin builds
           # bb122d: GPU build scripts from UniXNU 1377404 (pins AdrenoMetal bfb49d4: runtime patches + 10 Turnip patches)
-          U=137740473de6ce9026484f69eb3c5d1703cf77ee; M="$RUNNER_TEMP/unixnu-main"
+          # bb151 (Gemini 12-05): bump GPU/addon build scripts to UniXNU origin/main f383c9f
+          U=f383c9fad229bee0e9b2161fd05c6eaf78bc858e; M="$RUNNER_TEMP/unixnu-main"
           rm -rf "$M"; git init -q "$M"
           git -C "$M" fetch -q --depth=1 https://github.com/UniXNU/UniXNU.git "$U"
           git -C "$M" checkout -q FETCH_HEAD
