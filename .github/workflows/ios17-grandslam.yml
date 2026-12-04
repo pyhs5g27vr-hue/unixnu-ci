@@ -94,6 +94,9 @@ jobs:
           # bb137 (Claude 12-04): USB screenshot snapshots the direct scanout first (boot-ci-shot 11-20 behaviour; shots were black)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/gop-shot-direct.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17"
           grep -c "fuxi 12-04 (bb137)" "$GITHUB_WORKSPACE/device/ios17/submodule-patches/GopFramebuffer.patch"
+          # bb138 (Claude 12-04): snapshot() logs its guard values on the first 6 USB shots (bb137 shots still stale/black)
+          python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/gop-shot-diag.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17"
+          grep -c "(bb138) diagnostic" "$GITHUB_WORKSPACE/device/ios17/submodule-patches/GopFramebuffer.patch"
           git -C UniXNU/drivers/GopFramebuffer log --oneline -3
           # bb123 (Gemini G18, Claude 12-03): fbRow() must not read VIG0 as physical memory when it holds an SMMU IOVA (direct scanout)
           python3 "$GITHUB_WORKSPACE/ci-self/.github/fuxi/fbrow-guard.py" "$GITHUB_WORKSPACE/kerfand" "$GITHUB_WORKSPACE/device" "$GITHUB_WORKSPACE/device-ios17" "$GITHUB_WORKSPACE/UniXNU"
